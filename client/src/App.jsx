@@ -7,8 +7,12 @@ function App() {
   const [token, setToken] = useState('');
   const [me, setMe] = useState(null);
   const [authMode, setAuthMode] = useState('login');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authLoading, setAuthLoading] = useState('');
   const [roomId, setRoomId] = useState('');
   const [joined, setJoined] = useState(false);
+  const [joiningRoom, setJoiningRoom] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [peerStreams, setPeerStreams] = useState([]);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
@@ -30,9 +34,18 @@ function App() {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [deviceSettingsOpen, setDeviceSettingsOpen] = useState(false);
+  const [availableCameras, setAvailableCameras] = useState([]);
+  const [availableMics, setAvailableMics] = useState([]);
+  const [selectedCameraId, setSelectedCameraId] = useState('');
+  const [selectedMicId, setSelectedMicId] = useState('');
+  const [previewActive, setPreviewActive] = useState(false);
+  const [previewError, setPreviewError] = useState('');
   const [screenSharing, setScreenSharing] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
   const [remoteScreenShareUsers, setRemoteScreenShareUsers] = useState([]);
-  const localVideoRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const previewVideoRef = useRef(null);
+  const meetingVideoRef = useRef(null);
   const canvasRef = useRef(null);
   const chatListRef = useRef(null);
   const chatEndRef = useRef(null);
@@ -176,65 +189,101 @@ function App() {
 
   async function handleRegister(event) {
     event.preventDefault();
+    setAuthLoading('register');
+    setAuthNotice('');
     const { email, password, name } = event.target.elements;
-    const resp = await fetch(`${SERVER_URL}/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.value, password: password.value, name: name.value })
-    });
-    const data = await resp.json();
-    if (resp.ok) {
-      setToken(data.token);
-      setMe(data.user);
-    } else {
-      alert(data.message);
+    try {
+      const resp = await fetch(`${SERVER_URL}/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.value, password: password.value, name: name.value })
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        setAuthMode('login');
+        setAuthNotice('Registration successful. Please log in.');
+      } else {
+        setAuthNotice(data.message || 'Registration failed. Please try again.');
+      }
+    } catch (error) {
+      setAuthNotice('Registration failed. Please try again.');
+    } finally {
+      setAuthLoading('');
     }
   }
 
   async function handleLogin(event) {
     event.preventDefault();
+    setAuthLoading('login');
+    setAuthNotice('');
     const { email, password } = event.target.elements;
-    const resp = await fetch(`${SERVER_URL}/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.value, password: password.value })
-    });
-    const data = await resp.json();
-    if (resp.ok) {
-      setToken(data.token);
-      setMe(data.user);
-    } else {
-      alert(data.message);
+    try {
+      const resp = await fetch(`${SERVER_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.value, password: password.value })
+      });
+      const data = await resp.json();
+      if (resp.ok) {
+        setToken(data.token);
+        setMe(data.user);
+        setAuthNotice('');
+      } else {
+        setAuthNotice(data.message || 'Login failed. Please check your credentials.');
+      }
+    } catch (error) {
+      setAuthNotice('Login failed. Please check your credentials.');
+    } finally {
+      setAuthLoading('');
     }
   }
 
   async function joinRoom() {
-    if (!roomId) return;
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    cameraStreamRef.current = stream;
-    localStreamRef.current = stream;
-    if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+    if (!roomId || !socketRef.current) return;
+    setJoiningRoom(true);
+    try {
+      if (!localStreamRef.current) {
+        await startLocalPreview(true);
+      }
+      const stream = localStreamRef.current;
+      if (!stream) {
+        throw new Error('Unable to access local devices.');
+      }
+      cameraStreamRef.current = stream;
+      const activeVideo = meetingVideoRef.current || previewVideoRef.current;
+      if (activeVideo) {
+        activeVideo.srcObject = stream;
+        activeVideo.play().catch(() => {});
+      }
 
-    socketRef.current.emit('join-room', { roomId });
-    setJoined(true);    if (socketRef.current?.id) {
-      setParticipants(prev => ({
-        ...prev,
-        [socketRef.current.id]: {
-          name: me?.name || 'You',
-          isLocal: true,
-          micMuted,
-          cameraOff,
-          screenSharing,
-          whiteboardActive: activeTab === 'whiteboard'
-        }
-      }));
+      socketRef.current.emit('join-room', { roomId });
+      setJoined(true);
+      if (socketRef.current?.id) {
+        setParticipants(prev => ({
+          ...prev,
+          [socketRef.current.id]: {
+            name: me?.name || 'You',
+            isLocal: true,
+            micMuted,
+            cameraOff,
+            screenSharing,
+            whiteboardActive: activeTab === 'whiteboard'
+          }
+        }));
+      }
+      broadcastParticipantState({
+        micMuted,
+        cameraOff,
+        screenSharing,
+        whiteboardActive: activeTab === 'whiteboard'
+      });
+    } catch (error) {
+      console.error('Unable to join room:', error);
+    } finally {
+      setJoiningRoom(false);
+      setCameraStarting(false);
     }
-    broadcastParticipantState({
-      micMuted,
-      cameraOff,
-      screenSharing,
-      whiteboardActive: activeTab === 'whiteboard'
-    });  }
+  }
 
   function sendMessage() {
     if (!chatInput.trim() || !socketRef.current || !joined) return;
@@ -264,26 +313,30 @@ function App() {
     socketRef.current.emit('participant-state', { roomId, state });
   }
 
-  function toggleMic() {
+  async function toggleMic() {
+    if (!localStreamRef.current) {
+      await startLocalPreview();
+      return;
+    }
     const nextMuted = !micMuted;
     setMicMuted(nextMuted);
-    if (localStreamRef.current) {
-      localStreamRef.current.getAudioTracks().forEach(track => {
-        track.enabled = !nextMuted;
-      });
-    }
+    localStreamRef.current.getAudioTracks().forEach(track => {
+      track.enabled = !nextMuted;
+    });
     updateParticipant(socketRef.current?.id, { micMuted: nextMuted });
     broadcastParticipantState({ micMuted: nextMuted });
   }
 
-  function toggleCamera() {
+  async function toggleCamera() {
+    if (!localStreamRef.current) {
+      await startLocalPreview();
+      return;
+    }
     const nextCameraOff = !cameraOff;
     setCameraOff(nextCameraOff);
-    if (localStreamRef.current) {
-      localStreamRef.current.getVideoTracks().forEach(track => {
-        track.enabled = !nextCameraOff;
-      });
-    }
+    localStreamRef.current.getVideoTracks().forEach(track => {
+      track.enabled = !nextCameraOff;
+    });
     updateParticipant(socketRef.current?.id, { cameraOff: nextCameraOff });
     broadcastParticipantState({ cameraOff: nextCameraOff });
   }
@@ -291,6 +344,7 @@ function App() {
   function toggleWhiteboard() {
     const nextOpen = activeTab !== 'whiteboard' ? 'whiteboard' : 'video';
     setActiveTab(nextOpen);
+    setParticipantsOpen(false);
     const active = nextOpen === 'whiteboard';
     updateParticipant(socketRef.current?.id, { whiteboardActive: active });
     broadcastParticipantState({ whiteboardActive: active });
@@ -299,10 +353,15 @@ function App() {
   function toggleChat() {
     const nextOpen = activeTab !== 'chat' ? 'chat' : 'video';
     setActiveTab(nextOpen);
+    setParticipantsOpen(false);
   }
 
   function toggleParticipantsPanel() {
-    setParticipantsOpen(prev => !prev);
+    setParticipantsOpen(prev => {
+      const next = !prev;
+      if (next) setActiveTab('video');
+      return next;
+    });
   }
 
   function toggleMoreMenu() {
@@ -329,21 +388,32 @@ function App() {
   }
 
   function endMeeting() {
-    if (socketRef.current) {
-      socketRef.current.disconnect();
-      socketRef.current = null;
+    if (socketRef.current && roomId) {
+      socketRef.current.emit('leave-room', { roomId });
     }
     Object.values(peersRef.current).forEach(peer => peer.close());
     peersRef.current = {};
     localStreamRef.current?.getTracks().forEach(track => track.stop());
+    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
     cameraStreamRef.current = null;
     localStreamRef.current = null;
     setJoined(false);
     setPeerStreams([]);
     setParticipants({});
+    setMessages([]);
+    setFileList([]);
+    setWhiteboardActions([]);
+    setHistoryIndex(0);
+    setUnreadCount(0);
     setRemoteScreenShareUsers([]);
     setScreenSharing(false);
     setActiveTab('video');
+    setParticipantsOpen(false);
+    setMoreMenuOpen(false);
+    setDeviceSettingsOpen(false);
+    setPreviewActive(false);
+    setPreviewError('');
+    setCameraStarting(false);
   }
 
   function redrawWhiteboard(actions, index) {
@@ -483,7 +553,64 @@ function App() {
     }
   }
 
-  function replaceVideoTrack(track) {
+  async function enumerateMediaDevices() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cameras = devices.filter(device => device.kind === 'videoinput');
+      const mics = devices.filter(device => device.kind === 'audioinput');
+      setAvailableCameras(cameras);
+      setAvailableMics(mics);
+      if (!selectedCameraId && cameras[0]) {
+        setSelectedCameraId(cameras[0].deviceId);
+      }
+      if (!selectedMicId && mics[0]) {
+        setSelectedMicId(mics[0].deviceId);
+      }
+    } catch (error) {
+      console.error('Unable to enumerate devices', error);
+    }
+  }
+
+  async function startLocalPreview(force = false) {
+    if (cameraStarting && !force) return;
+    setCameraStarting(true);
+    setPreviewError('');
+
+    try {
+      await enumerateMediaDevices();
+      const constraints = {
+        video: selectedCameraId ? { deviceId: { exact: selectedCameraId } } : true,
+        audio: selectedMicId ? { deviceId: { exact: selectedMicId } } : true
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      cameraStreamRef.current = stream;
+      localStreamRef.current = stream;
+      const activeVideo = joined ? meetingVideoRef.current : previewVideoRef.current;
+      if (activeVideo) {
+        activeVideo.srcObject = stream;
+        activeVideo.play().catch(() => {});
+      }
+      setPreviewActive(true);
+      setMicMuted(false);
+      setCameraOff(false);
+    } catch (error) {
+      setPreviewError('Unable to access camera or microphone.');
+      console.error('Preview failed', error);
+    } finally {
+      setCameraStarting(false);
+    }
+  }
+
+  useEffect(() => {
+    if (deviceSettingsOpen) {
+      enumerateMediaDevices();
+      if (!localStreamRef.current) {
+        startLocalPreview();
+      }
+    }
+  }, [deviceSettingsOpen]);
+
+  async function replaceVideoTrack(track) {
     Object.values(peersRef.current).forEach(peer => {
       const sender = peer.getSenders().find(s => s.track?.kind === 'video');
       if (sender) {
@@ -574,7 +701,8 @@ function App() {
 
   function handleFileChange(event) {
     const file = event.target.files[0];
-    if (!file || !roomId) return;
+    if (!file || !roomId || !socketRef.current) return;
+    setUploadingFile(true);
     const reader = new FileReader();
     reader.onload = () => {
       socketRef.current.emit('file-share', {
@@ -584,6 +712,10 @@ function App() {
         data: reader.result,
         sender: me?.name || 'Anonymous'
       });
+      setUploadingFile(false);
+    };
+    reader.onerror = () => {
+      setUploadingFile(false);
     };
     reader.readAsDataURL(file);
   }
@@ -594,6 +726,14 @@ function App() {
       setUnreadCount(0);
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!meetingVideoRef.current || !localStreamRef.current || !joined) return;
+    if (meetingVideoRef.current.srcObject !== localStreamRef.current) {
+      meetingVideoRef.current.srcObject = localStreamRef.current;
+    }
+    meetingVideoRef.current.play().catch(() => {});
+  }, [joined]);
 
   useEffect(() => {
     if (activeTab === 'chat' && chatEndRef.current) {
@@ -633,321 +773,384 @@ function App() {
             <input name="email" type="email" placeholder="Email" required />
             <input name="password" type="password" placeholder="Password" required />
             <button type="submit">
-              {authMode === 'login' ? 'Login' : 'Create account'}
+              {authMode === 'login' ? (authLoading === 'login' ? 'Logging in…' : 'Login') : (authLoading === 'register' ? 'Registering…' : 'Create account')}
             </button>
+            {authNotice && (
+              <div className="auth-notice">{authNotice}</div>
+            )}
           </form>
         </div>
       ) : (
         <div className="room-shell">
-          <header>
-            <div>
-              <strong>{me.name}</strong> ({me.email})
-            </div>
-            <div className="room-controls">
-              <div className="room-code-group">
-                <label>Room ID</label>
-                <div className="room-code-input">
-                  <input
-                    value={roomId}
-                    onChange={e => setRoomId(e.target.value)}
-                    placeholder="Enter or paste room ID"
-                  />
-                  <button type="button" className="copy-button" onClick={copyRoomId} disabled={!roomId}>
-                    {roomCopied ? 'Copied' : 'Copy'}
-                  </button>
+          {!joined && (
+            <section className="prejoin-shell">
+              <div className="prejoin-preview">
+                <div className="preview-card">
+                  {localStreamRef.current ? (
+                    <video ref={previewVideoRef} autoPlay muted playsInline className="preview-video" />
+                  ) : (
+                    <div className="preview-placeholder">
+                      <div className="placeholder-icon">📷</div>
+                      <strong>Allow microphone and camera</strong>
+                      <p>Enable your devices to preview before joining the meeting.</p>
+                    </div>
+                  )}
+
+                  <div className="preview-actions">
+                    <button type="button" className={`control-button ${micMuted ? 'active-off' : 'active-on'}`} onClick={toggleMic}>
+                      {!localStreamRef.current ? '🎤 Start Mic' : (micMuted ? '🎤 Unmute' : '🎤 Mute')}
+                    </button>
+                    <button type="button" className={`control-button ${cameraOff ? 'active-off' : 'active-on'}`} onClick={toggleCamera}>
+                      {!localStreamRef.current ? '📷 Open Camera' : (cameraOff ? '📷 Turn On' : '📷 Turn Off')}
+                    </button>
+                    <div className="device-settings-wrapper">
+                      <button type="button" className="control-button" onClick={() => setDeviceSettingsOpen(true)}>
+                        ⚙️ Device Settings
+                      </button>
+                      {deviceSettingsOpen && (
+                        <div className="device-settings-panel">
+                          <div className="participants-header">
+                            <h3>Device Settings</h3>
+                            <button type="button" className="close-panel" onClick={() => setDeviceSettingsOpen(false)}>×</button>
+                          </div>
+                          <div className="device-settings-list">
+                            <label>Camera</label>
+                            <select value={selectedCameraId} onChange={e => setSelectedCameraId(e.target.value)}>
+                              {availableCameras.length > 0 ? availableCameras.map(camera => (
+                                <option key={camera.deviceId} value={camera.deviceId}>{camera.label || `Camera ${camera.deviceId}`}</option>
+                              )) : <option value="">No camera found</option>}
+                            </select>
+
+                            <label>Microphone</label>
+                            <select value={selectedMicId} onChange={e => setSelectedMicId(e.target.value)}>
+                              {availableMics.length > 0 ? availableMics.map(mic => (
+                                <option key={mic.deviceId} value={mic.deviceId}>{mic.label || `Microphone ${mic.deviceId}`}</option>
+                              )) : <option value="">No microphone found</option>}
+                            </select>
+
+                            <button type="button" className="control-button" onClick={startLocalPreview}>
+                              {previewActive ? 'Refresh Preview' : 'Start Preview'}
+                            </button>
+                            {previewError && <div className="small-note">{previewError}</div>}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <button onClick={joinRoom} disabled={joined || !roomId}>
-                Join Room
-              </button>
-              <button onClick={toggleScreenShare} disabled={!joined}>
-                {screenSharing ? 'Stop Screen Share' : 'Share Screen'}
-              </button>
-              <input type="file" onChange={handleFileChange} />
-            </div>
-          </header>
 
-          <div className="workspace-tabs">
-            {['video', 'chat', 'whiteboard', 'files'].map(tab => (
-              <button
-                key={tab}
-                type="button"
-                className={activeTab === tab ? 'workspace-tab active' : 'workspace-tab'}
-                onClick={() => setActiveTab(tab)}
-              >
-                {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                {tab === 'chat' && unreadCount > 0 && (
-                  <span className="tab-badge">{unreadCount}</span>
-                )}
-              </button>
-            ))}
-          </div>
-
-          <main>
-            {activeTab === 'video' && (
-              <section className="video-grid">
-              <div className="video-card">
-                {localStreamRef.current ? (
-                  <>
-                    <video ref={localVideoRef} autoPlay muted playsInline className="video-box" />
-                    <div className="video-label">
-                      <strong>{me?.name || 'You'}</strong>
-                      <span className="participant-tag">(You)</span>
-                      <div className="video-status-tags">
-                        <span className={`status-pill ${micMuted ? 'status-off' : 'status-on'}`}>
-                          {micMuted ? '🎤 Off' : '🎤 On'}
-                        </span>
-                        <span className={`status-pill ${cameraOff ? 'status-off' : 'status-on'}`}>
-                          {cameraOff ? '📷 Off' : '📷 On'}
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="video-placeholder">
-                    <div className="placeholder-icon">📷</div>
-                    <div className="placeholder-title">No participants yet</div>
-                    <div className="placeholder-text">Share the room code and wait for others.</div>
-                  </div>
-                )}
-              </div>
-              {peerStreams.map(peer => {
-                const participant = participants[peer.userId] || {};
-                return (
-                  <div key={peer.id} className="video-card">
-                    <video
-                      autoPlay
-                      playsInline
-                      className="video-box"
-                      ref={video => {
-                        if (video && peer.stream) video.srcObject = peer.stream;
-                      }}
+              <div className="prejoin-info">
+                <div className="prejoin-header">
+                  <h1>Ready to join?</h1>
+                  <p className="prejoin-subtitle">No one else is here yet.</p>
+                </div>
+                <div className="prejoin-details">
+                  <label>Room ID</label>
+                  <div className="room-code-input">
+                    <input
+                      value={roomId}
+                      onChange={e => setRoomId(e.target.value)}
+                      placeholder="Enter or paste room ID"
                     />
-                    <div className="video-label">
-                      <strong>{participant.name || peer.userId}</strong>
-                      <div className="video-status-tags">
-                        <span className={`status-pill ${participant.micMuted ? 'status-off' : 'status-on'}`}>
-                          {participant.micMuted ? '🎤 Off' : '🎤 On'}
-                        </span>
-                        <span className={`status-pill ${participant.cameraOff ? 'status-off' : 'status-on'}`}>
-                          {participant.cameraOff ? '📷 Off' : '📷 On'}
-                        </span>
-                        {participant.screenSharing && <span className="status-pill status-on">🖥️ Sharing</span>}
-                      </div>
-                    </div>
+                    <button type="button" className="copy-button" onClick={copyRoomId} disabled={!roomId}>
+                      {roomCopied ? 'Copied' : 'Copy'}
+                    </button>
                   </div>
-                );
-              })}
+                </div>
+                <div className="prejoin-details">
+                  <label>Your name</label>
+                  <div className="prejoin-user-card">
+                    <strong>{me?.name || 'You'}</strong>
+                    <span>{me?.email}</span>
+                  </div>
+                </div>
+                <button type="button" className="join-now-button" onClick={joinRoom} disabled={!roomId || joiningRoom}>
+                  {joiningRoom ? 'Joining...' : 'Join now'}
+                </button>
+              </div>
             </section>
           )}
 
-          {activeTab === 'chat' && (
-            <section className="chat-panel">
-              <h2>Chat</h2>
-              <div className="chat-list" ref={chatListRef}>
-                {messages.length === 0 ? (
-                  <div className="chat-empty">No messages yet. Start the conversation.</div>
-                ) : (
-                  messages.map((message, idx) => (
-                    <div key={idx} className="chat-message">
-                      <div className="chat-message-meta">
-                        <strong>{message.sender}</strong>
-                        <span>{new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          <input
+            ref={fileInputRef}
+            type="file"
+            onChange={handleFileChange}
+            className="hidden-file-input"
+          />
+
+
+          <main className="meeting-main">
+            {joined && (
+              <>
+                <div className={`meeting-content ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''}`}>
+                  <section className="video-grid">
+                    <div className="video-card main-video-card">
+                      {localStreamRef.current ? (
+                        <>
+                          <video ref={meetingVideoRef} autoPlay muted playsInline className="video-box" />
+                          {cameraStarting && (
+                            <div className="video-overlay">
+                              <div>Starting camera…</div>
+                            </div>
+                          )}
+                          <div className="video-label compact video-label-main">
+                            <div className="video-name-row">
+                              <strong>{me?.name || 'You'}</strong>
+                              <span className="participant-tag">(You)</span>
+                            </div>
+                            <div className="video-status-tags">
+                              <span className={`status-pill ${micMuted ? 'status-off' : 'status-on'}`}>
+                                {micMuted ? '🎤 Off' : '🎤 On'}
+                              </span>
+                              <span className={`status-pill ${cameraOff ? 'status-off' : 'status-on'}`}>
+                                {cameraOff ? '📷 Off' : '📷 On'}
+                              </span>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="video-placeholder">
+                          <div className="placeholder-icon">📷</div>
+                          <div className="placeholder-title">No participants yet</div>
+                          <div className="placeholder-text">Share the room code and wait for others.</div>
+                          {cameraStarting && (
+                            <div className="camera-status-note">Starting camera…</div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {peerStreams.map(peer => {
+                      const participant = participants[peer.userId] || {};
+                      return (
+                        <div key={peer.id} className="video-card peer-video-card">
+                          <video
+                            autoPlay
+                            playsInline
+                            className="video-box"
+                            ref={video => {
+                              if (video && peer.stream) video.srcObject = peer.stream;
+                            }}
+                          />
+                          <div className="video-label peer-label">
+                            <strong>{participant.name || peer.userId}</strong>
+                            <div className="video-status-tags">
+                              <span className={`status-pill ${participant.micMuted ? 'status-off' : 'status-on'}`}>
+                                {participant.micMuted ? '🎤 Off' : '🎤 On'}
+                              </span>
+                              <span className={`status-pill ${participant.cameraOff ? 'status-off' : 'status-on'}`}>
+                                {participant.cameraOff ? '📷 Off' : '📷 On'}
+                              </span>
+                              {participant.screenSharing && <span className="status-pill status-on">🖥️ Sharing</span>}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </section>
+
+                  {(activeTab !== 'video' || participantsOpen) && (
+                    <aside className={`meeting-drawer ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''}`}>
+                      {activeTab === 'chat' && (
+                        <section className="drawer-panel chat-panel">
+                          <div className="drawer-header">
+                            <h2>Chat</h2>
+                            <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
+                          </div>
+                          <div className="chat-list" ref={chatListRef}>
+                            {messages.length === 0 ? (
+                              <div className="chat-empty">No messages yet. Start the conversation.</div>
+                            ) : (
+                              messages.map((message, idx) => {
+                                const isOwn = message.sender === (me?.name || 'Anonymous');
+                                return (
+                                  <div key={idx} className={`chat-message${isOwn ? ' own' : ''}`}>
+                                    <div className="chat-message-meta">
+                                      <strong>{message.sender}</strong>
+                                      <span>{new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                    </div>
+                                    <p>{message.text}</p>
+                                  </div>
+                                );
+                              })
+                            )}
+                            {messages.length > 0 && <div ref={chatEndRef} />}
+                          </div>
+                          <div className="chat-input-group">
+                            <textarea
+                              value={chatInput}
+                              onChange={e => setChatInput(e.target.value)}
+                              onKeyDown={handleChatKeyDown}
+                              placeholder={joined ? 'Type a message and press Enter to send' : 'Join the room to chat'}
+                              disabled={!joined}
+                              rows={4}
+                            />
+                            <button type="button" onClick={sendMessage} disabled={!joined || !chatInput.trim()}>
+                              Send
+                            </button>
+                          </div>
+                        </section>
+                      )}
+
+                      {activeTab === 'whiteboard' && (
+                        <section className="drawer-panel whiteboard-panel compact">
+                          <div className="drawer-header">
+                            <h2>Whiteboard</h2>
+                            <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
+                          </div>
+                          <div className="whiteboard-toolbar">
+                            <div className="toolbar-group">
+                              <label>Color</label>
+                              <input
+                                type="color"
+                                value={whiteboardColor}
+                                onChange={e => setWhiteboardColor(e.target.value)}
+                                disabled={whiteboardMode === 'eraser'}
+                              />
+                            </div>
+                            <div className="toolbar-group">
+                              <label>Brush</label>
+                              <input
+                                type="range"
+                                min="1"
+                                max="16"
+                                value={brushSize}
+                                onChange={e => setBrushSize(Number(e.target.value))}
+                              />
+                              <span>{brushSize}px</span>
+                            </div>
+                            <button
+                              type="button"
+                              className={whiteboardMode === 'draw' ? 'toolbar-button active' : 'toolbar-button'}
+                              onClick={() => setWhiteboardMode('draw')}
+                            >
+                              Draw
+                            </button>
+                            <button
+                              type="button"
+                              className={whiteboardMode === 'eraser' ? 'toolbar-button active' : 'toolbar-button'}
+                              onClick={() => setWhiteboardMode('eraser')}
+                            >
+                              Eraser
+                            </button>
+                            <button type="button" className="toolbar-button" onClick={clearBoard}>
+                              Clear
+                            </button>
+                            <button type="button" className="toolbar-button" onClick={undoWhiteboard} disabled={historyIndex === 0}>
+                              Undo
+                            </button>
+                            <button type="button" className="toolbar-button" onClick={redoWhiteboard} disabled={historyIndex >= whiteboardActions.length}>
+                              Redo
+                            </button>
+                          </div>
+                          <canvas
+                            ref={canvasRef}
+                            width={720}
+                            height={320}
+                            className="whiteboard"
+                            onMouseDown={handleWhiteboardMouseDown}
+                            onMouseMove={handleWhiteboardMouseMove}
+                            onMouseUp={handleWhiteboardMouseUp}
+                          />
+                        </section>
+                      )}
+
+                      {activeTab === 'files' && (
+                        <section className="drawer-panel file-panel compact">
+                          <div className="drawer-header">
+                            <h2>Shared Files</h2>
+                            <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
+                          </div>
+                          <ul>
+                            {fileList.map((file, idx) => (
+                              <li key={idx}>
+                                <a href={file.data} download={file.name}>{file.name}</a>
+                                <span>({Math.round(file.size / 1024)} KB) from {file.sender}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
+
+                      {participantsOpen && (
+                        <section className="drawer-panel participants-panel drawer-participants">
+                          <div className="drawer-header">
+                            <h3>Participants</h3>
+                            <button type="button" className="close-panel" onClick={toggleParticipantsPanel}>×</button>
+                          </div>
+                          <ul>
+                            {Object.entries(participants).map(([id, participant]) => (
+                              <li key={id} className="participant-item">
+                                <div className="participant-summary">
+                                  <strong>{participant.name || 'Guest'}</strong>
+                                  {participant.isLocal && <span className="participant-tag">(You)</span>}
+                                </div>
+                                <div className="participant-status">
+                                  <span className={`status-icon ${participant.micMuted ? 'status-off' : 'status-on'}`} title={participant.micMuted ? 'Mic muted' : 'Mic on'}>🎤</span>
+                                  <span className={`status-icon ${participant.cameraOff ? 'status-off' : 'status-on'}`} title={participant.cameraOff ? 'Camera off' : 'Camera on'}>📷</span>
+                                  {participant.screenSharing && <span className="status-icon status-on" title="Screen sharing">🖥️</span>}
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
+                    </aside>
+                  )}
+                </div>
+
+                <div className="meeting-toolbar fixed-toolbar">
+                  <div className="meeting-actions">
+                    <button type="button" className={`control-button ${micMuted ? 'active-off' : 'active-on'}`} onClick={toggleMic} aria-label={micMuted ? 'Unmute' : 'Mute'} data-tooltip={micMuted ? 'Unmute' : 'Mute'}>
+                      🎤
+                    </button>
+                    <button type="button" className={`control-button ${cameraOff ? 'active-off' : 'active-on'}`} onClick={toggleCamera} aria-label={cameraOff ? 'Turn camera on' : 'Turn camera off'} data-tooltip={cameraOff ? 'Turn camera on' : 'Turn camera off'}>
+                      📷
+                    </button>
+                    <button type="button" className={`control-button ${screenSharing ? 'active-on' : ''}`} onClick={toggleScreenShare} disabled={!joined} aria-label={screenSharing ? 'Stop sharing' : 'Share screen'} data-tooltip={screenSharing ? 'Stop sharing' : 'Share screen'}>
+                      🖥️
+                    </button>
+                    <button type="button" className={`control-button ${activeTab === 'whiteboard' ? 'active-on' : ''}`} onClick={toggleWhiteboard} aria-label="Whiteboard" data-tooltip="Whiteboard">
+                      📝
+                    </button>
+                    <button type="button" className={`control-button ${activeTab === 'chat' ? 'active-on' : ''}`} onClick={toggleChat} aria-label="Chat" data-tooltip="Chat">
+                      💬
+                    </button>
+                    <button type="button" className={`control-button ${participantsOpen ? 'active-on' : ''}`} onClick={toggleParticipantsPanel} aria-label="Participants" data-tooltip="Participants">
+                      👥
+                    </button>
+                    <button type="button" className="control-button" onClick={() => fileInputRef.current?.click()} disabled={!joined || uploadingFile} aria-label="Files" data-tooltip="Files">
+                      📁
+                    </button>
+                    <button type="button" className="control-button end-meeting" onClick={endMeeting} aria-label="End meeting" data-tooltip="End meeting">
+                      🔴
+                    </button>
+                  </div>
+                  <div className="more-actions">
+                    <button type="button" className="more-button" onClick={toggleMoreMenu}>
+                      ⋮
+                    </button>
+                    {moreMenuOpen && (
+                      <div className="more-menu">
+                        <button type="button" onClick={() => { setDeviceSettingsOpen(true); setMoreMenuOpen(false); }}>
+                          Device Settings
+                        </button>
+                        <button type="button" onClick={toggleFullScreen}>
+                          {fullScreen ? 'Exit Full Screen' : 'Full Screen'}
+                        </button>
+                        <button type="button" onClick={showMeetingInfo}>
+                          Meeting Info
+                        </button>
+                        <button type="button" onClick={copyInviteLink}>
+                          Copy Invite Link
+                        </button>
                       </div>
-                      <p>{message.text}</p>
-                    </div>
-                  ))
-                )}
-                <div ref={chatEndRef} />
-              </div>
-              <div className="chat-input-group">
-                <textarea
-                  value={chatInput}
-                  onChange={e => setChatInput(e.target.value)}
-                  onKeyDown={handleChatKeyDown}
-                  placeholder={joined ? 'Type a message and press Enter to send' : 'Join the room to chat'}
-                  disabled={!joined}
-                  rows={3}
-                />
-                <button type="button" onClick={sendMessage} disabled={!joined || !chatInput.trim()}>
-                  Send
-                </button>
-              </div>
-            </section>
-          )}
-
-          {activeTab === 'whiteboard' && (
-            <section className="whiteboard-panel compact">
-              <div className="whiteboard-toolbar">
-                <div className="toolbar-group">
-                  <label>Color</label>
-                  <input
-                    type="color"
-                    value={whiteboardColor}
-                    onChange={e => setWhiteboardColor(e.target.value)}
-                    disabled={whiteboardMode === 'eraser'}
-                  />
+                    )}
+                  </div>
                 </div>
-                <div className="toolbar-group">
-                  <label>Brush</label>
-                  <input
-                    type="range"
-                    min="1"
-                    max="16"
-                    value={brushSize}
-                    onChange={e => setBrushSize(Number(e.target.value))}
-                  />
-                  <span>{brushSize}px</span>
-                </div>
-                <button
-                  type="button"
-                  className={whiteboardMode === 'draw' ? 'toolbar-button active' : 'toolbar-button'}
-                  onClick={() => setWhiteboardMode('draw')}
-                >
-                  Draw
-                </button>
-                <button
-                  type="button"
-                  className={whiteboardMode === 'eraser' ? 'toolbar-button active' : 'toolbar-button'}
-                  onClick={() => setWhiteboardMode('eraser')}
-                >
-                  Eraser
-                </button>
-                <button type="button" className="toolbar-button" onClick={clearBoard}>
-                  Clear
-                </button>
-                <button type="button" className="toolbar-button" onClick={undoWhiteboard} disabled={historyIndex === 0}>
-                  Undo
-                </button>
-                <button type="button" className="toolbar-button" onClick={redoWhiteboard} disabled={historyIndex >= whiteboardActions.length}>
-                  Redo
-                </button>
-              </div>
-              <canvas
-                ref={canvasRef}
-                width={720}
-                height={320}
-                className="whiteboard"
-                onMouseDown={handleWhiteboardMouseDown}
-                onMouseMove={handleWhiteboardMouseMove}
-                onMouseUp={handleWhiteboardMouseUp}
-              />
-            </section>
-          )}
-
-          {activeTab === 'files' && (
-            <section className="file-panel compact">
-              <h2>Shared Files</h2>
-              <ul>
-                {fileList.map((file, idx) => (
-                  <li key={idx}>
-                    <a href={file.data} download={file.name}>{file.name}</a>
-                    <span>({Math.round(file.size / 1024)} KB) from {file.sender}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {remoteScreenShareUsers.length > 0 && (
-            <section className="screen-share-indicator">
-              <strong>Screen sharing:</strong> {remoteScreenShareUsers.join(', ')}
-            </section>
-          )}
-
-          <div className="meeting-footer">
-            <div className="meeting-actions">
-              <button type="button" className={`control-button ${micMuted ? 'active-off' : 'active-on'}`} onClick={toggleMic}>
-                {micMuted ? '🎤 Unmute' : '🎤 Mute'}
-              </button>
-              <button type="button" className={`control-button ${cameraOff ? 'active-off' : 'active-on'}`} onClick={toggleCamera}>
-                {cameraOff ? '📷 Turn On' : '📷 Turn Off'}
-              </button>
-              <button type="button" className={`control-button ${screenSharing ? 'active-on' : ''}`} onClick={toggleScreenShare} disabled={!joined}>
-                🖥️ {screenSharing ? 'Stop Share' : 'Share Screen'}
-              </button>
-              <button type="button" className={`control-button ${activeTab === 'whiteboard' ? 'active-on' : ''}`} onClick={toggleWhiteboard}>
-                📝 Whiteboard
-              </button>
-              <button type="button" className={`control-button ${activeTab === 'chat' ? 'active-on' : ''}`} onClick={toggleChat}>
-                💬 Chat
-              </button>
-              <button type="button" className="control-button" onClick={toggleParticipantsPanel}>
-                👥 Participants
-              </button>
-              <button type="button" className="control-button" onClick={() => document.querySelector('input[type=file]')?.click()}>
-                📁 Files
-              </button>
-              <button type="button" className="control-button end-meeting" onClick={endMeeting}>
-                🔴 End Meeting
-              </button>
-            </div>
-            <div className="more-actions">
-              <button type="button" className="more-button" onClick={toggleMoreMenu}>
-                ⋮
-              </button>
-              {moreMenuOpen && (
-                <div className="more-menu">
-                  <button type="button" onClick={() => { setDeviceSettingsOpen(true); setMoreMenuOpen(false); }}>
-                    Device Settings
-                  </button>
-                  <button type="button" onClick={toggleFullScreen}>
-                    {fullScreen ? 'Exit Full Screen' : 'Full Screen'}
-                  </button>
-                  <button type="button" onClick={showMeetingInfo}>
-                    Meeting Info
-                  </button>
-                  <button type="button" onClick={copyInviteLink}>
-                    Copy Invite Link
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {participantsOpen && (
-            <section className="participants-panel">
-              <div className="participants-header">
-                <h3>Participants</h3>
-                <button type="button" className="close-panel" onClick={toggleParticipantsPanel}>×</button>
-              </div>
-              <ul>
-                {Object.entries(participants).map(([id, participant]) => (
-                  <li key={id} className="participant-item">
-                    <div>
-                      <strong>{participant.name || 'Guest'}</strong>
-                      {participant.isLocal && <span className="participant-tag">(You)</span>}
-                    </div>
-                    <div className="participant-status">
-                      <span className={`status-pill ${participant.micMuted ? 'status-off' : 'status-on'}`}>{participant.micMuted ? '🎤 Off' : '🎤 On'}</span>
-                      <span className={`status-pill ${participant.cameraOff ? 'status-off' : 'status-on'}`}>{participant.cameraOff ? '📷 Off' : '📷 On'}</span>
-                      {participant.screenSharing && <span className="status-pill status-on">🖥️ Sharing</span>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {deviceSettingsOpen && (
-            <section className="device-settings-panel">
-              <div className="participants-header">
-                <h3>Device Settings</h3>
-                <button type="button" className="close-panel" onClick={() => setDeviceSettingsOpen(false)}>×</button>
-              </div>
-              <div className="device-settings-list">
-                <label>Microphone</label>
-                <select disabled>
-                  <option>Default microphone</option>
-                </select>
-                <label>Camera</label>
-                <select disabled>
-                  <option>Default camera</option>
-                </select>
-                <p className="small-note">Device selection is not available in this prototype.</p>
-              </div>
-            </section>
-          )}
+              </>
+            )}
           </main>
         </div>
       )}

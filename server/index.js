@@ -162,6 +162,18 @@ io.on('connection', socket => {
     io.to(payload.roomId).emit('file-shared', payload);
   });
 
+  socket.on('leave-room', ({ roomId }) => {
+    if (!roomId) return;
+    socket.leave(roomId);
+    if (rooms.has(roomId)) {
+      rooms.get(roomId).delete(socket.id);
+      socket.to(roomId).emit('user-left', { userId: socket.id });
+      if (rooms.get(roomId).size === 0) {
+        rooms.delete(roomId);
+      }
+    }
+  });
+
   socket.on('disconnecting', () => {
     socket.rooms.forEach(roomId => {
       if (rooms.has(roomId)) {
