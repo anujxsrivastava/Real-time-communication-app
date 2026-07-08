@@ -13,6 +13,8 @@ function App() {
   const [joined, setJoined] = useState(false);
   const [joiningRoom, setJoiningRoom] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [sharingScreen, setSharingScreen] = useState(false);
+  const [toast, setToast] = useState({ text: '', type: '' });
   const [peerStreams, setPeerStreams] = useState([]);
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
@@ -36,10 +38,13 @@ function App() {
   const [deviceSettingsOpen, setDeviceSettingsOpen] = useState(false);
   const [availableCameras, setAvailableCameras] = useState([]);
   const [availableMics, setAvailableMics] = useState([]);
+  const [availableSpeakers, setAvailableSpeakers] = useState([]);
   const [selectedCameraId, setSelectedCameraId] = useState('');
   const [selectedMicId, setSelectedMicId] = useState('');
+  const [selectedSpeakerId, setSelectedSpeakerId] = useState('');
   const [previewActive, setPreviewActive] = useState(false);
   const [previewError, setPreviewError] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
   const [screenSharing, setScreenSharing] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [remoteScreenShareUsers, setRemoteScreenShareUsers] = useState([]);
@@ -558,26 +563,72 @@ function App() {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const cameras = devices.filter(device => device.kind === 'videoinput');
       const mics = devices.filter(device => device.kind === 'audioinput');
+      const speakers = devices.filter(device => device.kind === 'audiooutput');
       setAvailableCameras(cameras);
       setAvailableMics(mics);
+      setAvailableSpeakers(speakers);
       if (!selectedCameraId && cameras[0]) {
         setSelectedCameraId(cameras[0].deviceId);
       }
       if (!selectedMicId && mics[0]) {
         setSelectedMicId(mics[0].deviceId);
       }
+      if (!selectedSpeakerId && speakers[0]) {
+        setSelectedSpeakerId(speakers[0].deviceId);
+      }
+      if (cameras.length === 0) {
+        setPreviewError('No camera detected.');
+      }
+      if (mics.length === 0) {
+        setPreviewError(prev => prev ? prev : 'No microphone detected.');
+      }
+      if (speakers.length === 0 && typeof HTMLMediaElement.prototype.setSinkId !== 'undefined') {
+        setErrorMessage('No speaker output device found.');
+      }
     } catch (error) {
+      setErrorMessage('Unable to query media devices.');
       console.error('Unable to enumerate devices', error);
     }
+  }
+
+  async function applySpeakerSelection(deviceId) {
+    if (!deviceId || typeof HTMLMediaElement.prototype.setSinkId === 'undefined') return;
+    const mediaElements = Array.from(document.querySelectorAll('video')); 
+    await Promise.all(mediaElements.map(async element => {
+      try {
+        await element.setSinkId(deviceId);
+      } catch (err) {
+        console.warn('Unable to set speaker output', err);
+      }
+    }));
+  }
+
+  async function replaceAudioTrack(track) {
+    Object.values(peersRef.current).forEach(peer => {
+      const sender = peer.getSenders().find(s => s.track?.kind === 'audio');
+      if (sender) {
+        sender.replaceTrack(track).catch(console.error);
+      } else if (localStreamRef.current) {
+        peer.addTrack(track, localStreamRef.current);
+      }
+    });
   }
 
   async function startLocalPreview(force = false) {
     if (cameraStarting && !force) return;
     setCameraStarting(true);
     setPreviewError('');
+    setErrorMessage('');
 
     try {
       await enumerateMediaDevices();
+      if (!selectedCameraId) {
+        throw new Error('No camera selected');
+      }
+      if (!selectedMicId) {
+        throw new Error('No microphone selected');
+      }
+
       const constraints = {
         video: selectedCameraId ? { deviceId: { exact: selectedCameraId } } : true,
         audio: selectedMicId ? { deviceId: { exact: selectedMicId } } : true
@@ -590,11 +641,26 @@ function App() {
         activeVideo.srcObject = stream;
         activeVideo.play().catch(() => {});
       }
+      if (joined) {
+        const videoTrack = stream.getVideoTracks()[0];
+        const audioTrack = stream.getAudioTracks()[0];
+        if (videoTrack) await replaceVideoTrack(videoTrack);
+        if (audioTrack) await replaceAudioTrack(audioTrack);
+      }
+      if (selectedSpeakerId) {
+        await applySpeakerSelection(selectedSpeakerId);
+      }
       setPreviewActive(true);
       setMicMuted(false);
       setCameraOff(false);
     } catch (error) {
-      setPreviewError('Unable to access camera or microphone.');
+      if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+        setPreviewError('Camera permission denied.');
+      } else if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError' || error.message === 'No camera selected' || error.message === 'No microphone selected') {
+        setPreviewError(error.message === 'No camera selected' ? 'No camera selected.' : error.message === 'No microphone selected' ? 'No microphone selected.' : 'No camera or microphone found.');
+      } else {
+        setPreviewError('Unable to access camera or microphone.');
+      }
       console.error('Preview failed', error);
     } finally {
       setCameraStarting(false);
@@ -609,6 +675,20 @@ function App() {
       }
     }
   }, [deviceSettingsOpen]);
+
+  useEffect(() => {
+    if (selectedCameraId || selectedMicId) {
+      if (deviceSettingsOpen || joined || previewActive) {
+        startLocalPreview(true);
+      }
+    }
+  }, [selectedCameraId, selectedMicId]);
+
+  useEffect(() => {
+    if (selectedSpeakerId) {
+      applySpeakerSelection(selectedSpeakerId);
+    }
+  }, [selectedSpeakerId]);
 
   async function replaceVideoTrack(track) {
     Object.values(peersRef.current).forEach(peer => {
@@ -631,6 +711,7 @@ function App() {
 
     try {
       const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      setSharingScreen(true);
       setScreenSharing(true);
       localStreamRef.current = screenStream;
       if (localVideoRef.current) localVideoRef.current.srcObject = screenStream;
@@ -640,7 +721,10 @@ function App() {
       screenTrack.onended = () => stopScreenShare();
       socketRef.current.emit('screen-share', { roomId, sharing: true });
     } catch (error) {
+      setErrorMessage('Screen sharing unavailable.');
       console.error('Screen share failed', error);
+    } finally {
+      setSharingScreen(false);
     }
   }
 
@@ -699,9 +783,33 @@ function App() {
     return peer;
   }
 
+  function showToast(text, type = 'info') {
+    setToast({ text, type });
+    window.clearTimeout(window.toastTimer);
+    window.toastTimer = window.setTimeout(() => {
+      setToast({ text: '', type: '' });
+    }, 3200);
+  }
+
   function handleFileChange(event) {
     const file = event.target.files[0];
     if (!file || !roomId || !socketRef.current) return;
+    if (file.size > 25 * 1024 * 1024) {
+      const message = 'Unsupported file: file must be smaller than 25MB.';
+      setErrorMessage(message);
+      showToast(message, 'error');
+      return;
+    }
+
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'application/pdf', 'text/plain'];
+    if (!allowedTypes.includes(file.type) && !file.type.startsWith('video/') && !file.type.startsWith('audio/')) {
+      const message = 'Unsupported file type.';
+      setErrorMessage(message);
+      showToast(message, 'error');
+      return;
+    }
+
+    setErrorMessage('');
     setUploadingFile(true);
     const reader = new FileReader();
     reader.onload = () => {
@@ -709,13 +817,28 @@ function App() {
         roomId,
         name: file.name,
         size: file.size,
+        type: file.type,
         data: reader.result,
-        sender: me?.name || 'Anonymous'
+        sender: me?.name || 'Anonymous',
+        timestamp: new Date().toISOString()
       });
       setUploadingFile(false);
+      setFileList(prev => [...prev, {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        data: reader.result,
+        sender: me?.name || 'Anonymous',
+        timestamp: new Date().toISOString(),
+        own: true
+      }]);
+      showToast('File shared successfully.', 'success');
     };
     reader.onerror = () => {
       setUploadingFile(false);
+      const message = 'File upload failed.';
+      setErrorMessage(message);
+      showToast(message, 'error');
     };
     reader.readAsDataURL(file);
   }
@@ -743,6 +866,11 @@ function App() {
 
   return (
     <div className="app-shell">
+      {toast.text && (
+        <div className={`toast-message ${toast.type}`} role="status" aria-live="polite">
+          {toast.text}
+        </div>
+      )}
       {!me ? (
         <div className="auth-panel">
           <h1>RTC Collaboration</h1>
@@ -828,10 +956,18 @@ function App() {
                               )) : <option value="">No microphone found</option>}
                             </select>
 
-                            <button type="button" className="control-button" onClick={startLocalPreview}>
+                            <label>Speaker</label>
+                            <select value={selectedSpeakerId} onChange={e => setSelectedSpeakerId(e.target.value)}>
+                              {availableSpeakers.length > 0 ? availableSpeakers.map(speaker => (
+                                <option key={speaker.deviceId} value={speaker.deviceId}>{speaker.label || `Speaker ${speaker.deviceId}`}</option>
+                              )) : <option value="">No speakers found</option>}
+                            </select>
+
+                            <button type="button" className="control-button" onClick={() => startLocalPreview(true)}>
                               {previewActive ? 'Refresh Preview' : 'Start Preview'}
                             </button>
-                            {previewError && <div className="small-note">{previewError}</div>}
+                            {previewError && <div className="small-note error-note">{previewError}</div>}
+                            {errorMessage && <div className="small-note error-note">{errorMessage}</div>}
                           </div>
                         </div>
                       )}
@@ -894,7 +1030,7 @@ function App() {
                               <div>Starting camera…</div>
                             </div>
                           )}
-                          <div className="video-label compact video-label-main">
+                          {/* <div className="video-label compact video-label-main">
                             <div className="video-name-row">
                               <strong>{me?.name || 'You'}</strong>
                               <span className="participant-tag">(You)</span>
@@ -907,7 +1043,7 @@ function App() {
                                 {cameraOff ? '📷 Off' : '📷 On'}
                               </span>
                             </div>
-                          </div>
+                          </div> */}
                         </>
                       ) : (
                         <div className="video-placeholder">
@@ -1062,14 +1198,23 @@ function App() {
                             <h2>Shared Files</h2>
                             <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
                           </div>
-                          <ul>
-                            {fileList.map((file, idx) => (
-                              <li key={idx}>
-                                <a href={file.data} download={file.name}>{file.name}</a>
-                                <span>({Math.round(file.size / 1024)} KB) from {file.sender}</span>
-                              </li>
-                            ))}
-                          </ul>
+                          {uploadingFile && <div className="small-note info-note">Uploading file…</div>}
+                          {fileList.length === 0 ? (
+                            <div className="empty-file-list">No files shared yet.</div>
+                          ) : (
+                            <ul>
+                              {fileList.map((file, idx) => (
+                                <li key={idx}>
+                                  {file.type.startsWith('image/') ? (
+                                    <a href={file.data} target="_blank" rel="noreferrer">{file.name}</a>
+                                  ) : (
+                                    <a href={file.data} download={file.name}>{file.name}</a>
+                                  )}
+                                  <span>({Math.round(file.size / 1024)} KB) from {file.sender}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </section>
                       )}
 
@@ -1121,16 +1266,16 @@ function App() {
                       👥
                     </button>
                     <button type="button" className="control-button" onClick={() => fileInputRef.current?.click()} disabled={!joined || uploadingFile} aria-label="Files" data-tooltip="Files">
-                      📁
+                      {uploadingFile ? '⏳' : '📁'}
                     </button>
                     <button type="button" className="control-button end-meeting" onClick={endMeeting} aria-label="End meeting" data-tooltip="End meeting">
                       🔴
                     </button>
                   </div>
                   <div className="more-actions">
-                    <button type="button" className="more-button" onClick={toggleMoreMenu}>
+                    {/* <button type="button" className="more-button" onClick={toggleMoreMenu}>
                       ⋮
-                    </button>
+                    </button> */}
                     {moreMenuOpen && (
                       <div className="more-menu">
                         <button type="button" onClick={() => { setDeviceSettingsOpen(true); setMoreMenuOpen(false); }}>
