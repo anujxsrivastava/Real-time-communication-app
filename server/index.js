@@ -140,8 +140,22 @@ io.on('connection', socket => {
     socket.to(roomId).emit('screen-share', { userId: socket.id, sharing });
   });
 
-  socket.on('whiteboard-draw', payload => {
-    io.to(payload.roomId).emit('whiteboard-update', payload);
+  socket.on('participant-state', ({ roomId, state }) => {
+    if (roomId) {
+      socket.to(roomId).emit('participant-state', { userId: socket.id, state });
+    }
+  });
+
+  socket.on('chat-message', message => {
+    if (message.roomId) {
+      socket.to(message.roomId).emit('chat-message', message);
+    }
+  });
+
+  socket.on('whiteboard-action', action => {
+    if (action.roomId) {
+      socket.to(action.roomId).emit('whiteboard-action', action);
+    }
   });
 
   socket.on('file-share', payload => {
