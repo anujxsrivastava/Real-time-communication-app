@@ -1,0 +1,17 @@
+version: '3.9'
+services:
+  server:
+    build:
+      context: ./server
+    ports:
+      - '4000:4000'
+    environment:
+      - PORT=4000
+      - JWT_SECRET=supersecretkey
+    volumes:
+      - ./server/db.sqlite:/app/db.sqlite
+  client:
+    build:
+      context: ./client
+    ports:
+      - '5173:4173'
