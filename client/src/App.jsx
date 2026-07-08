@@ -6,6 +6,7 @@ const SERVER_URL = 'http://localhost:4000';
 function App() {
   const [token, setToken] = useState('');
   const [me, setMe] = useState(null);
+  const [authMode, setAuthMode] = useState('login');
   const [roomId, setRoomId] = useState('');
   const [joined, setJoined] = useState(false);
   const [peerStreams, setPeerStreams] = useState([]);
@@ -290,18 +291,35 @@ function App() {
       {!me ? (
         <div className="auth-panel">
           <h1>RTC Collaboration</h1>
-          <form onSubmit={handleLogin} className="auth-form">
-            <h2>Login</h2>
+          <div className="auth-tabs">
+            <button
+              type="button"
+              className={authMode === 'login' ? 'auth-tab active' : 'auth-tab'}
+              onClick={() => setAuthMode('login')}
+            >
+              Login
+            </button>
+            <button
+              type="button"
+              className={authMode === 'register' ? 'auth-tab active' : 'auth-tab'}
+              onClick={() => setAuthMode('register')}
+            >
+              Register
+            </button>
+          </div>
+          <form
+            onSubmit={authMode === 'login' ? handleLogin : handleRegister}
+            className="auth-form"
+          >
+            <h2>{authMode === 'login' ? 'Login' : 'Register'}</h2>
+            {authMode === 'register' && (
+              <input name="name" placeholder="Name" required />
+            )}
             <input name="email" type="email" placeholder="Email" required />
             <input name="password" type="password" placeholder="Password" required />
-            <button type="submit">Login</button>
-          </form>
-          <form onSubmit={handleRegister} className="auth-form">
-            <h2>Register</h2>
-            <input name="name" placeholder="Name" required />
-            <input name="email" type="email" placeholder="Email" required />
-            <input name="password" type="password" placeholder="Password" required />
-            <button type="submit">Register</button>
+            <button type="submit">
+              {authMode === 'login' ? 'Login' : 'Create account'}
+            </button>
           </form>
         </div>
       ) : (
