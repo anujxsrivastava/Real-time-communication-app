@@ -92,3 +92,5 @@ High-level flow:
 - Socket.io coordinates room membership, signaling, and collaboration events (whiteboard/chat/files/screen-share).
 - JWT secures both REST endpoints and Socket.io connections.
 
+https://real-time-communication-app-phi.vercel.app/
+https://real-time-communication-app-1.onrender.com/

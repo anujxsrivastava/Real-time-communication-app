@@ -581,7 +581,7 @@ body, html, #root {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  color: #e8eaed;
+  color: #262729;
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -600,7 +600,7 @@ body, html, #root {
 .drawer-panel .chat-list,
 .drawer-panel .whiteboard-toolbar,
 .drawer-panel ul {
-  color: #e8eaed;
+  color: #0c0c0c;
 }
 
 .drawer-header {

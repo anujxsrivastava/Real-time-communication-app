@@ -19,11 +19,20 @@ const server = useHttps
       cert: fs.readFileSync(process.env.SSL_CERT_PATH)
     }, app)
   : http.createServer(app);
+const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+
 const io = new socketIo.Server(server, {
-  cors: { origin: '*' }
+  cors: {
+    origin: CLIENT_URL,
+    methods: ["GET", "POST"],
+    credentials: true
+  }
 });
 
-app.use(cors());
+app.use(cors({
+  origin: CLIENT_URL,
+  credentials: true
+}));
 app.use(express.json());
 
 app.get('/', (req, res) => {
