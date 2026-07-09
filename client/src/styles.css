@@ -60,7 +60,6 @@ body, html, #root {
 
 .auth-form input,
 .auth-form button {
-  width: 100%;
   padding: 14px 16px;
   border-radius: 12px;
   border: 1px solid #d1d5db;
