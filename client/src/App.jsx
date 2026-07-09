@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import io from 'socket.io-client';
 
+import { createWebRTCManager } from './webrtc/index';
+
+
 const SERVER_URL =
   import.meta.env.VITE_SERVER_URL || "http://localhost:4000";
 
@@ -52,17 +55,22 @@ function App() {
   const fileInputRef = useRef(null);
   const previewVideoRef = useRef(null);
   const meetingVideoRef = useRef(null);
+  const webrtcRef = useRef(null);
+  const peersRef = useRef({});
   const canvasRef = useRef(null);
+
   const chatListRef = useRef(null);
   const chatEndRef = useRef(null);
   const activeTabRef = useRef(activeTab);
   const socketRef = useRef(null);
-  const peersRef = useRef({});
-  const localStreamRef = useRef(null);
-  const cameraStreamRef = useRef(null);
+  // peersRef is owned by the WebRTC layer; App only passes the ref in.
   const [eraserSize, setEraserSize] = useState(10);
   
-  
+  // Local media streams are owned/maintained here (startLocalPreview)
+  // but passed into the WebRTC layer via refs.
+  const localStreamRef = useRef(null);
+  const cameraStreamRef = useRef(null);
+
   useEffect(() => {
     if (!token) return;
 
@@ -70,25 +78,31 @@ function App() {
       auth: { token }
     });
 
+    // WebRTC manager is created lazily after user joins (roomId + localUserId exist).
+
+
+
+
+
     socketRef.current.on('connect_error', error => {
       console.error('Socket connect error:', error);
     });
 
     socketRef.current.on('existing-peers', ({ peers }) => {
       const peerState = {};
+
       peers.forEach(({ userId, name }) => {
         peerState[userId] = {
           name,
           micMuted: false,
           cameraOff: false,
           screenSharing: false,
-          whiteboardActive: false
+          whiteboardActive: false,
         };
-        const offerer = createPeer(userId, true);
-        if (localStreamRef.current) {
-          localStreamRef.current.getTracks().forEach(track => offerer.addTrack(track, localStreamRef.current));
-        }
+
+        webrtcRef.current?.ensurePeer(userId);
       });
+
       if (socketRef.current?.id) {
         peerState[socketRef.current.id] = {
           name: me?.name || 'You',
@@ -99,14 +113,15 @@ function App() {
           whiteboardActive: activeTab === 'whiteboard'
         };
       }
+
       setParticipants(peerState);
     });
 
+
+
     socketRef.current.on('user-joined', ({ userId, name }) => {
-      const offerer = createPeer(userId, true);
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach(track => offerer.addTrack(track, localStreamRef.current));
-      }
+      webrtcRef.current?.ensurePeer(userId);
+
       setParticipants(prev => ({
         ...prev,
         [userId]: {
@@ -119,57 +134,10 @@ function App() {
       }));
     });
 
-    socketRef.current.on('signal', async ({ userId, signal }) => {
-
-  let peer = peersRef.current[userId];
-
-  if (!peer && signal.type === "offer") {
-
-    peer = createPeer(userId, false);
-
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(track =>
-        peer.addTrack(track, localStreamRef.current)
-      );
-    }
-  }
-
-  if (!peer) return;
-      if (signal.type === 'offer') {
-        await peer.setRemoteDescription(new RTCSessionDescription(signal));
-        const answer = await peer.createAnswer();
-        await peer.setLocalDescription(answer);
-        socketRef.current.emit('signal', { roomId, target: userId, signal: peer.localDescription });
-      } else if (signal.type === 'answer') {
-  if (peer.signalingState !== "have-local-offer") {
-    console.warn(
-      "Ignoring unexpected answer. Current state:",
-      peer.signalingState
-    );
-    return;
-  }
-
-  await peer.setRemoteDescription(new RTCSessionDescription(signal));
-} else if (signal.candidate) {
-
-  try {
-
-    if (peer.remoteDescription) {
-
-      await peer.addIceCandidate(
-        new RTCIceCandidate(signal.candidate)
-      );
-
-    }
-
-  } catch (err) {
-
-    console.error(err);
-
-  }
-
-}
+    socketRef.current.on('signal', ({ userId, signal }) => {
+      webrtcRef.current?.handleSignal(userId, signal);
     });
+
 
     socketRef.current.on('whiteboard-action', action => {
       applyWhiteboardAction(action, false);
@@ -213,11 +181,7 @@ function App() {
     });
 
     socketRef.current.on('user-left', ({ userId }) => {
-      if (peersRef.current[userId]) {
-        peersRef.current[userId].close();
-        delete peersRef.current[userId];
-        setPeerStreams(prev => prev.filter(item => !item.id.startsWith(`${userId}-`)));
-      }
+      webrtcRef.current?.closePeer(userId);
       setRemoteScreenShareUsers(prev => prev.filter(id => id !== userId));
       setParticipants(prev => {
         const next = { ...prev };
@@ -225,6 +189,7 @@ function App() {
         return next;
       });
     });
+
 
     return () => {
       socketRef.current?.disconnect();
@@ -301,8 +266,25 @@ function App() {
         activeVideo.play().catch(() => {});
       }
 
+      // Guard against race where socket is not ready.
+      if (!socketRef.current?.connected || !socketRef.current?.id) {
+        throw new Error('Socket is not connected yet.');
+      }
+
+      // Create the single WebRTC manager for this room (before join-room).
+      if (!webrtcRef.current) {
+        webrtcRef.current = createWebRTCManager({
+          socket: socketRef.current,
+          roomId,
+          localUserId: socketRef.current.id,
+          refs: { peersRef, localStreamRef, cameraStreamRef },
+          setPeerStreams,
+        });
+      }
+
       socketRef.current.emit('join-room', { roomId });
       setJoined(true);
+
       const userName = me?.name || 'You';
       if (socketRef.current?.id) {
         setParticipants(prev => ({
@@ -437,12 +419,10 @@ function App() {
     if (socketRef.current && roomId) {
       socketRef.current.emit('leave-room', { roomId });
     }
-    Object.values(peersRef.current).forEach(peer => peer.close());
-    peersRef.current = {};
-    localStreamRef.current?.getTracks().forEach(track => track.stop());
-    cameraStreamRef.current?.getTracks().forEach(track => track.stop());
-    cameraStreamRef.current = null;
-    localStreamRef.current = null;
+
+    // WebRTC layer owns peer+media cleanup.
+    webrtcRef.current?.cleanup();
+
     setJoined(false);
     setPeerStreams([]);
     setParticipants({});
@@ -461,6 +441,7 @@ function App() {
     setPreviewError('');
     setCameraStarting(false);
   }
+
 
   function redrawWhiteboard(actions, index) {
     if (!canvasRef.current) return;
@@ -675,16 +656,8 @@ function App() {
     }));
   }
 
-  async function replaceAudioTrack(track) {
-    Object.values(peersRef.current).forEach(peer => {
-      const sender = peer.getSenders().find(s => s.track?.kind === 'audio');
-      if (sender) {
-        sender.replaceTrack(track).catch(console.error);
-      } else if (localStreamRef.current) {
-        peer.addTrack(track, localStreamRef.current);
-      }
-    });
-  }
+
+
 
   async function startLocalPreview(force = false) {
     if (cameraStarting && !force) return;
@@ -710,12 +683,11 @@ function App() {
         activeVideo.srcObject = stream;
         activeVideo.play().catch(() => {});
       }
-      if (joined) {
-        const videoTrack = stream.getVideoTracks()[0];
-        const audioTrack = stream.getAudioTracks()[0];
-        if (videoTrack) await replaceVideoTrack(videoTrack);
-        if (audioTrack) await replaceAudioTrack(audioTrack);
+      if (joined && webrtcRef.current) {
+        // Propagate newly created local stream to peers (device switching, not mic/camera toggles).
+        webrtcRef.current.setLocalStream(stream);
       }
+
       if (selectedSpeakerId) {
         await applySpeakerSelection(selectedSpeakerId);
       }
@@ -759,112 +731,40 @@ function App() {
     }
   }, [selectedSpeakerId]);
 
-  async function replaceVideoTrack(track) {
-    Object.values(peersRef.current).forEach(peer => {
-      const sender = peer.getSenders().find(s => s.track?.kind === 'video');
-      if (sender) {
-        sender.replaceTrack(track).catch(console.error);
-      } else if (localStreamRef.current) {
-        peer.addTrack(track, localStreamRef.current);
-      }
-    });
-  }
+
+
 
   async function toggleScreenShare() {
-    if (!joined || !socketRef.current) return;
+    if (!joined) return;
+    if (!webrtcRef.current) return;
 
     if (screenSharing) {
-      stopScreenShare();
+      await webrtcRef.current.stopScreenShare({
+        setSharingScreen,
+        setScreenSharing,
+      });
       return;
     }
 
     try {
-      const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       setSharingScreen(true);
-      setScreenSharing(true);
-      localStreamRef.current = screenStream;
-      if (meetingVideoRef.current) meetingVideoRef.current.srcObject = screenStream;
-
-      const screenTrack = screenStream.getVideoTracks()[0];
-      replaceVideoTrack(screenTrack);
-      screenTrack.onended = () => stopScreenShare();
-      socketRef.current.emit('screen-share', { roomId, sharing: true });
-    } catch (error) {
+      await webrtcRef.current.startScreenShare({
+        setSharingScreen,
+        setScreenSharing,
+      });
+    } catch {
       setErrorMessage('Screen sharing unavailable.');
-      console.error('Screen share failed', error);
     } finally {
       setSharingScreen(false);
     }
   }
 
-  function stopScreenShare() {
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach(track => {
-        if (track.kind === 'video') {
-          track.stop();
-        }
-      });
-    }
 
-    if (cameraStreamRef.current) {
-      const cameraTrack = cameraStreamRef.current.getVideoTracks()[0];
-      if (cameraTrack) {
-        replaceVideoTrack(cameraTrack);
-      }
-      localStreamRef.current = cameraStreamRef.current;
-      if (meetingVideoRef.current) meetingVideoRef.current.srcObject = cameraStreamRef.current;
-    }
 
-    setScreenSharing(false);
-    socketRef.current?.emit('screen-share', { roomId, sharing: false });
-  }
-
-  function createPeer(userId, isOfferer) {
-    const peer = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
-    });
-
-    peer.onicecandidate = event => {
-      if (event.candidate) {
-        socketRef.current.emit('signal', { roomId,target: userId, signal: { candidate: event.candidate } });
-      }
-    };
-
-    peer.ontrack = ({ streams: [stream] }) => {
-      const stream = event.streams[0];
-      const streamKey = `${userId}-${stream.id}`;
-      setPeerStreams(prev => [
-        ...prev.filter(p => p.id !== streamKey),
-        { id: streamKey, userId, stream }
-      ]);
-    };
-
-    peersRef.current[userId] = peer;
-
-    if (isOfferer) {
-      peer.onnegotiationneeded = async () => {
-  if (peer.signalingState !== "stable") return;
-
-  try {
-    const offer = await peer.createOffer();
-
-    await peer.setLocalDescription(offer);
-
-    socketRef.current.emit("signal", {
-      roomId,
-      target: userId,
-      signal: peer.localDescription
-    });
-  } catch (err) {
-    console.error(err);
-  }
-};
-    }
-
-    return peer;
-  }
+  // createPeer removed; peer lifecycle is managed in client/src/webrtc/*
 
   function showToast(text, type = 'info') {
+
     setToast({ text, type });
     window.clearTimeout(window.toastTimer);
     window.toastTimer = window.setTimeout(() => {
