@@ -264,11 +264,12 @@ function App() {
 
       socketRef.current.emit('join-room', { roomId });
       setJoined(true);
+      const userName = me?.name || 'You';
       if (socketRef.current?.id) {
         setParticipants(prev => ({
           ...prev,
           [socketRef.current.id]: {
-            name: me?.name || 'You',
+            name: userName,
             isLocal: true,
             micMuted,
             cameraOff,
@@ -548,14 +549,33 @@ function App() {
     }
   }
 
+  async function createRoom() {
+    const newRoomId = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `room-${Math.random().toString(36).slice(2, 10)}`;
+    setRoomId(newRoomId);
+
+    try {
+      await navigator.clipboard.writeText(newRoomId);
+      setRoomCopied(true);
+      setTimeout(() => setRoomCopied(false), 1600);
+      showToast('✅ Meeting created successfully. Room ID copied to clipboard.', 'success');
+    } catch (error) {
+      console.error('Room ID copy failed', error);
+      showToast('✅ Meeting created successfully. Room ID set. Copy it to share with others.', 'success');
+    }
+  }
+
   async function copyRoomId() {
     if (!roomId) return;
     try {
       await navigator.clipboard.writeText(roomId);
       setRoomCopied(true);
       setTimeout(() => setRoomCopied(false), 1600);
+      showToast('Room ID copied to clipboard.', 'success');
     } catch (error) {
       console.error('Room ID copy failed', error);
+      showToast('Unable to copy room ID. Please copy it manually.', 'error');
     }
   }
 
@@ -824,6 +844,9 @@ function App() {
     const timestamp = new Date().toISOString();
     const reader = new FileReader();
     reader.onload = () => {
+      console.log("Selected file:", file);
+      console.log("File type:", file.type);
+      console.log("Data URL starts with:", reader.result?.substring(0, 80));
       const payload = {
         roomId,
         name: file.name,
@@ -992,6 +1015,9 @@ function App() {
                   <h1>Ready to join?</h1>
                   <p className="prejoin-subtitle">No one else is here yet.</p>
                 </div>
+                <button type="button" className="join-now-button" onClick={createRoom}>
+                  + Create Meeting
+                </button>
                 <div className="prejoin-details">
                   <label>Room ID</label>
                   <div className="room-code-input">
@@ -1009,7 +1035,6 @@ function App() {
                   <label>Your name</label>
                   <div className="prejoin-user-card">
                     <strong>{me?.name || 'You'}</strong>
-                    {/* <span>{me?.email}</span> */}
                   </div>
                 </div>
                 <button type="button" className="join-now-button" onClick={joinRoom} disabled={!roomId || joiningRoom}>
@@ -1248,14 +1273,14 @@ function App() {
                                       <div className="file-actions" aria-label={`Actions for ${file.name}`}>
                                         {isImage && (
                                           <>
-                                            <a
+                                            {/* <a
                                               className="file-action-link"
                                               href={file.data}
                                               target="_blank"
                                               rel="noreferrer"
                                             >
                                               👁 Preview
-                                            </a>
+                                            </a> */}
                                             <a
                                               className="file-action-link"
                                               href={file.data}
