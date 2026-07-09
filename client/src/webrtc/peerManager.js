@@ -127,23 +127,38 @@ export function createPeerManager({
 
     const { negotiation, polite } = meta;
 
+    // Prevent duplicate/late answers from breaking perfect negotiation.
+    if (signal.type === 'answer' && pc.signalingState !== 'have-local-offer') {
+      logger.warn?.('[webrtc] ignoring answer due to signalingState', {
+        userId,
+        pcSignalingState: pc.signalingState,
+      });
+      return;
+    }
+
     if (signal.type === 'offer') {
+
       // Perfect negotiation decides whether to ignore the incoming offer.
       const ignoreResult = await negotiation.handleOffer({ signal });
       if (ignoreResult && ignoreResult.ignored) return;
 
       await iceQueue.flush({ userId, peer: pc, logger });
+
       const answer = await pc.createAnswer();
+
       await pc.setLocalDescription(answer);
       emitSignal({ socket, roomId, target: userId, signal: pc.localDescription });
       return;
     }
+
 
     if (signal.type === 'answer') {
       await pc.setRemoteDescription(new RTCSessionDescription(signal));
       await iceQueue.flush({ userId, peer: pc, logger });
       return;
     }
+
+
 
     if (signal.candidate) {
       const candidate = new RTCIceCandidate(signal.candidate);

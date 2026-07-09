@@ -21,6 +21,9 @@ function App() {
   const [toast, setToast] = useState({ text: '', type: '' });
   const [peerStreams, setPeerStreams] = useState([]);
   const [messages, setMessages] = useState([]);
+  const [selfViewPos, setSelfViewPos] = useState({ x: 0, y: 0 });
+  const selfDragRef = useRef({ dragging: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+
   const [chatInput, setChatInput] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
   const [activeTab, setActiveTab] = useState('video');
@@ -1007,65 +1010,114 @@ function App() {
             {joined && (
               <>
                 <div className={`meeting-content ${activeTab === 'whiteboard' ? 'whiteboard-active' : ''} ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''}`}>
-                  <section className="video-grid">
+                  <section
+                    className={`video-grid ${(() => {
+                      const remoteIds = Object.keys(participants || {}).filter((id) => !(socketRef.current?.id && id === socketRef.current.id));
+                      const count = Math.max(0, remoteIds.length);
+                      if (count <= 1) return 'grid-2';
+                      if (count === 2) return 'grid-2';
+                      if (count === 3) return 'grid-3';
+                      if (count === 4) return 'grid-4';
+                      if (count === 5) return 'grid-5';
+                      if (count === 6) return 'grid-6';
+                      if (count === 7) return 'grid-7';
+                      return 'grid-9';
+                    })()} `}
+                  >
                     <div className="video-card main-video-card">
-                      {localStreamRef.current ? (
-                        <>
-                          <video ref={meetingVideoRef} autoPlay muted playsInline className="video-box" />
-                          {cameraStarting && (
-                            <div className="video-overlay">
-                              <div>Starting camera…</div>
+                      {/* Floating local self-view (PiP) */}
+                      {joined && (
+                        <div
+                          className="self-view"
+                          style={{ left: selfViewPos.x || undefined, top: selfViewPos.y || undefined }}
+                          onPointerDown={(e) => {
+                            const el = e.currentTarget;
+                            selfDragRef.current.dragging = true;
+                            selfDragRef.current.startX = e.clientX;
+                            selfDragRef.current.startY = e.clientY;
+                            selfDragRef.current.originX = selfViewPos.x;
+                            selfDragRef.current.originY = selfViewPos.y;
+                            el.setPointerCapture?.(e.pointerId);
+                          }}
+                          onPointerMove={(e) => {
+                            if (!selfDragRef.current.dragging) return;
+                            const dx = e.clientX - selfDragRef.current.startX;
+                            const dy = e.clientY - selfDragRef.current.startY;
+                            const nextX = Math.max(8, selfDragRef.current.originX + dx);
+                            const nextY = Math.max(8, selfDragRef.current.originY + dy);
+                            setSelfViewPos({ x: nextX, y: nextY });
+                          }}
+                          onPointerUp={() => {
+                            selfDragRef.current.dragging = false;
+                          }}
+                        >
+                          {localStreamRef.current && !cameraOff ? (
+                            <video ref={meetingVideoRef} autoPlay muted playsInline className="self-video" />
+                          ) : (
+                            <div className="tile-center">
+                              <div className="avatar">{(me?.name || 'You').slice(0, 1).toUpperCase()}</div>
+                              <div style={{ fontWeight: 800 }}>Camera Off</div>
                             </div>
                           )}
-                          {/* <div className="video-label compact video-label-main">
-                            <div className="video-name-row">
-                              <strong>{me?.name || 'You'}</strong>
-                              <span className="participant-tag">(You)</span>
+                          <div className="tile-overlay">
+                            <div className="tile-name">
+                              <div className="name-pill">{me?.name || 'You'}</div>
+                              <div className="tile-icons">
+                                <span className={`tile-icon ${micMuted ? 'off' : ''}`}>{micMuted ? '🎤 Off' : '🎤 On'}</span>
+                                {screenSharing && <span className="tile-icon sharing">🖥️ Sharing</span>}
+                              </div>
                             </div>
-                            <div className="video-status-tags">
-                              <span className={`status-pill ${micMuted ? 'status-off' : 'status-on'}`}>
-                                {micMuted ? '🎤 Off' : '🎤 On'}
-                              </span>
-                              <span className={`status-pill ${cameraOff ? 'status-off' : 'status-on'}`}>
-                                {cameraOff ? '📷 Off' : '📷 On'}
-                              </span>
-                            </div>
-                          </div> */}
-                        </>
-                      ) : (
-                        <div className="video-placeholder">
-                          <div className="placeholder-icon">📷</div>
-                          <div className="placeholder-title">No participants yet</div>
-                          <div className="placeholder-text">Share the room code and wait for others.</div>
-                          {cameraStarting && (
-                            <div className="camera-status-note">Starting camera…</div>
-                          )}
+                          </div>
                         </div>
                       )}
+
+                      <div className="video-placeholder">
+                        <div className="placeholder-icon">🎥</div>
+                        <div className="placeholder-title">Meeting</div>
+                        <div className="placeholder-text">Waiting for remote participants…</div>
+                      </div>
                     </div>
 
                     {peerStreams.map(peer => {
                       const participant = participants[peer.userId] || {};
+                      const hasStream = Boolean(peer.stream);
+                      const cameraOffForPeer = Boolean(participant.cameraOff);
+
                       return (
-                        <div key={peer.id} className="video-card peer-video-card">
-                          <video
-                            autoPlay
-                            playsInline
-                            className="video-box"
-                            ref={video => {
-                              if (video && peer.stream) video.srcObject = peer.stream;
-                            }}
-                          />
-                          <div className="video-label peer-label">
-                            <strong>{participant.name || peer.userId}</strong>
-                            <div className="video-status-tags">
-                              <span className={`status-pill ${participant.micMuted ? 'status-off' : 'status-on'}`}>
-                                {participant.micMuted ? '🎤 Off' : '🎤 On'}
-                              </span>
-                              <span className={`status-pill ${participant.cameraOff ? 'status-off' : 'status-on'}`}>
-                                {participant.cameraOff ? '📷 Off' : '📷 On'}
-                              </span>
-                              {participant.screenSharing && <span className="status-pill status-on">🖥️ Sharing</span>}
+                        <div key={peer.id} className="video-tile" data-entering="true">
+                          {hasStream && !cameraOffForPeer ? (
+                            <video
+                              autoPlay
+                              playsInline
+                              className="video-box"
+                              ref={(video) => {
+                                if (video && peer.stream) video.srcObject = peer.stream;
+                              }}
+                            />
+                          ) : (
+                            <div className="tile-center">
+                              {cameraOffForPeer ? (
+                                <>
+                                  <div className="avatar">{(participant.name || peer.userId).slice(0, 1).toUpperCase()}</div>
+                                  <div style={{ fontWeight: 800 }}>Camera Off</div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="tile-spinner" />
+                                  <div style={{ fontWeight: 800 }}>Connecting...</div>
+                                </>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="tile-overlay">
+                            <div className="tile-name">
+                              <div className="name-pill">{participant.name || peer.userId}</div>
+                              <div className="tile-icons">
+                                <span className={`tile-icon ${participant.micMuted ? 'off' : ''}`}>{participant.micMuted ? '🎤 Off' : '🎤 On'}</span>
+                                <span className={`tile-icon ${participant.cameraOff ? 'off' : ''}`}>{participant.cameraOff ? '📷 Off' : '📷 On'}</span>
+                                {participant.screenSharing && <span className="tile-icon sharing">🖥️</span>}
+                              </div>
                             </div>
                           </div>
                         </div>
