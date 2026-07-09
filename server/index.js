@@ -159,7 +159,7 @@ io.on('connection', socket => {
   });
 
   socket.on('file-share', payload => {
-    io.to(payload.roomId).emit('file-shared', payload);
+    socket.to(payload.roomId).emit('file-shared', payload);
   });
 
   socket.on('leave-room', ({ roomId }) => {

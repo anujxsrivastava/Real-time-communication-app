@@ -356,7 +356,9 @@ body, html, #root {
   gap: 18px;
   width: 100%;
   max-width: 100%;
-  flex: 1 1 auto;
+  flex: 3 1 0;
+  min-width: 0;
+  transition: flex 0.3s ease, max-width 0.3s ease;
 }
 
 .video-card {
@@ -498,16 +500,17 @@ body, html, #root {
 }
 
 .meeting-drawer {
-  min-width: 360px;
-  width: 360px;
+  flex: 1 1 0;
+  min-width: 280px;
   max-width: 360px;
   height: auto;
   transform: none;
-  transition: none;
+  transition: flex 0.3s ease, min-width 0.3s ease, max-width 0.3s ease;
   z-index: 20;
   display: flex;
   flex-direction: column;
   border-left: 1px solid rgba(255, 255, 255, 0.08);
+  
 }
 
 .meeting-drawer.drawer-open {
@@ -515,7 +518,17 @@ body, html, #root {
 }
 
 .meeting-content.drawer-open .video-grid {
-  max-width: calc(100% - 380px - 24px);
+  max-width: 100%;
+}
+
+.meeting-content.whiteboard-active .video-grid {
+  flex: 1 1 0;
+}
+
+.meeting-content.whiteboard-active .meeting-drawer {
+  flex: 3 1 0;
+  min-width: 320px;
+  max-width: 100%;
 }
 
 @media (max-width: 1240px) {
@@ -532,6 +545,7 @@ body, html, #root {
   .meeting-drawer {
     width: 100%;
     max-width: 100%;
+    
   }
 
   .meeting-content.drawer-open .video-grid {
@@ -612,6 +626,10 @@ body, html, #root {
 .chat-input-group {
   display: grid;
   gap: 12px;
+  /* flex-shrink: 0;
+    padding: 12px;
+    border-top: 1px solid #ddd;
+    background: #fff; */
 }
 
 .chat-input-group textarea {
@@ -704,6 +722,8 @@ body, html, #root {
     height: calc(100vh - 120px);
     max-width: 100%;
     background: transparent;
+    
+    
   }
 
   .meeting-drawer .drawer-panel {
@@ -1236,6 +1256,10 @@ body, html, #root {
   margin-top: 0;
   display: grid;
   gap: 14px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
 }
 
 .chat-list {
@@ -1249,6 +1273,11 @@ body, html, #root {
   gap: 12px;
   justify-items: start;
   align-items: start;
+  flex: 1;
+    overflow-y: auto;
+    overflow-x: auto;
+    min-height: 0;
+    padding: 12px;
 }
 
 .chat-empty {
@@ -1359,4 +1388,69 @@ body, html, #root {
 .file-panel a {
   color: #111827;
   text-decoration: none;
+  font-weight: 700;
 }
+
+.file-panel li span,
+.file-panel li .file-meta {
+  color: #6b7280;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-panel li span {
+  opacity: 0.85;
+}
+
+.file-main {
+  display: grid;
+  gap: 8px;
+}
+
+.file-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.file-name-icon {
+  width: 26px;
+  display: inline-flex;
+  justify-content: center;
+}
+
+.file-name {
+  font-weight: 800;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.file-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.file-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  color: #111827;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.file-action-link:hover {
+  background: #eef2ff;
+}
+

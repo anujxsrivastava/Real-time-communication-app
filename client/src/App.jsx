@@ -821,27 +821,28 @@ function App() {
 
     setErrorMessage('');
     setUploadingFile(true);
+    const timestamp = new Date().toISOString();
     const reader = new FileReader();
     reader.onload = () => {
-      socketRef.current.emit('file-share', {
+      const payload = {
         roomId,
         name: file.name,
         size: file.size,
         type: file.type,
         data: reader.result,
         sender: me?.name || 'Anonymous',
-        timestamp: new Date().toISOString()
-      });
+        timestamp
+      };
+      socketRef.current.emit('file-share', payload);
       setUploadingFile(false);
       setFileList(prev => [...prev, {
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        data: reader.result,
-        sender: me?.name || 'Anonymous',
-        timestamp: new Date().toISOString(),
+        ...payload,
         own: true
       }]);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      setActiveTab('files');
       showToast('File shared successfully.', 'success');
     };
     reader.onerror = () => {
@@ -1008,7 +1009,7 @@ function App() {
                   <label>Your name</label>
                   <div className="prejoin-user-card">
                     <strong>{me?.name || 'You'}</strong>
-                    <span>{me?.email}</span>
+                    {/* <span>{me?.email}</span> */}
                   </div>
                 </div>
                 <button type="button" className="join-now-button" onClick={joinRoom} disabled={!roomId || joiningRoom}>
@@ -1029,7 +1030,7 @@ function App() {
           <main className="meeting-main">
             {joined && (
               <>
-                <div className={`meeting-content ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''}`}>
+                <div className={`meeting-content ${activeTab === 'whiteboard' ? 'whiteboard-active' : ''} ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''}`}>
                   <section className="video-grid">
                     <div className="video-card main-video-card">
                       {localStreamRef.current ? (
@@ -1185,7 +1186,7 @@ function App() {
                               <input
                                 type="range"
                                 min="1"
-                                max="16"
+                                max="30"
                                 value={eraserSize}
                                 onChange={(e) => setEraserSize(Number(e.target.value))}
                               />
@@ -1220,21 +1221,87 @@ function App() {
                             <h2>Shared Files</h2>
                             <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
                           </div>
-                          {uploadingFile && <div className="small-note info-note">Uploading file…</div>}
+                          {uploadingFile && <div className="small-note info-note">Sharing file…</div>}
                           {fileList.length === 0 ? (
-                            <div className="empty-file-list">No files shared yet.</div>
+                            <div className="empty-file-list">No files have been shared yet.</div>
                           ) : (
                             <ul>
-                              {fileList.map((file, idx) => (
-                                <li key={idx}>
-                                  {file.type.startsWith('image/') ? (
-                                    <a href={file.data} target="_blank" rel="noreferrer">{file.name}</a>
-                                  ) : (
-                                    <a href={file.data} download={file.name}>{file.name}</a>
-                                  )}
-                                  <span>({Math.round(file.size / 1024)} KB) from {file.sender}</span>
-                                </li>
-                              ))}
+                              {fileList.map((file, idx) => {
+                                const isImage = file.type?.startsWith('image/');
+                                const isPdf = file.type === 'application/pdf' || file.name?.toLowerCase().endsWith('.pdf');
+                                const isDocx =
+                                  file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+                                  file.name?.toLowerCase().endsWith('.docx') ||
+                                  file.type === 'application/msword' ||
+                                  file.name?.toLowerCase().endsWith('.doc');
+
+                                const icon = isImage ? '📷' : isPdf ? '📄' : isDocx ? '📝' : '📎';
+
+                                return (
+                                  <li key={idx}>
+                                    <div className="file-main">
+                                      <div className="file-name-row">
+                                        <span className="file-name-icon">{icon}</span>
+                                        <span className="file-name">{file.name}</span>
+                                      </div>
+
+                                      <div className="file-actions" aria-label={`Actions for ${file.name}`}>
+                                        {isImage && (
+                                          <>
+                                            <a
+                                              className="file-action-link"
+                                              href={file.data}
+                                              target="_blank"
+                                              rel="noreferrer"
+                                            >
+                                              👁 Preview
+                                            </a>
+                                            <a
+                                              className="file-action-link"
+                                              href={file.data}
+                                              download={file.name}
+                                            >
+                                              ⬇ Download
+                                            </a>
+                                          </>
+                                        )}
+
+                                        {isPdf && (
+                                          <a
+                                            className="file-action-link"
+                                            href={file.data}
+                                            download={file.name}
+                                          >
+                                            ⬇ Download
+                                          </a>
+                                        )}
+
+                                        {isDocx && !isPdf && (
+                                          <a
+                                            className="file-action-link"
+                                            href={file.data}
+                                            download={file.name}
+                                          >
+                                            ⬇ Download
+                                          </a>
+                                        )}
+
+                                        {!isImage && !isPdf && !isDocx && (
+                                          <a
+                                            className="file-action-link"
+                                            href={file.data}
+                                            download={file.name}
+                                          >
+                                            ⬇ Download
+                                          </a>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="file-meta">{Math.round(file.size / 1024)} KB • {file.sender} • {new Date(file.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                                  </li>
+                                );
+                              })}
                             </ul>
                           )}
                         </section>
@@ -1287,7 +1354,17 @@ function App() {
                     <button type="button" className={`control-button ${participantsOpen ? 'active-on' : ''}`} onClick={toggleParticipantsPanel} aria-label="Participants" data-tooltip="Participants">
                       👥
                     </button>
-                    <button type="button" className="control-button" onClick={() => fileInputRef.current?.click()} disabled={!joined || uploadingFile} aria-label="Files" data-tooltip="Files">
+                    <button
+                      type="button"
+                      className="control-button"
+                      onClick={() => {
+                        setActiveTab('files');
+                        fileInputRef.current?.click();
+                      }}
+                      disabled={!joined || uploadingFile}
+                      aria-label="Files"
+                      data-tooltip="Files"
+                    >
                       {uploadingFile ? '⏳' : '📁'}
                     </button>
                     <button type="button" className="control-button end-meeting" onClick={endMeeting} aria-label="End meeting" data-tooltip="End meeting">
