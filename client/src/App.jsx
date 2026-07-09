@@ -59,6 +59,7 @@ function App() {
   const peersRef = useRef({});
   const localStreamRef = useRef(null);
   const cameraStreamRef = useRef(null);
+  const [eraserSize, setEraserSize] = useState(10);
   
   useEffect(() => {
     if (!token) return;
@@ -502,7 +503,7 @@ function App() {
     canvasRef.current.dataset.currentLine = JSON.stringify(line);
     const ctx = canvasRef.current.getContext('2d');
     ctx.strokeStyle = whiteboardMode === 'eraser' ? '#ffffff' : whiteboardColor;
-    ctx.lineWidth = brushSize;
+    ctx.lineWidth = whiteboardMode === 'eraser' ? eraserSize : brushSize;
     ctx.beginPath();
     ctx.moveTo(line[line.length - 2].x, line[line.length - 2].y);
     ctx.lineTo(line[line.length - 1].x, line[line.length - 1].y);
@@ -516,7 +517,7 @@ function App() {
       type: 'draw',
       lines: line,
       color: whiteboardMode === 'eraser' ? '#ffffff' : whiteboardColor,
-      width: brushSize
+      width: whiteboardMode === 'eraser' ? eraserSize : brushSize
     };
     applyWhiteboardAction(action, true);
     broadcastWhiteboardAction(action);
@@ -567,15 +568,24 @@ function App() {
       setAvailableCameras(cameras);
       setAvailableMics(mics);
       setAvailableSpeakers(speakers);
-      if (!selectedCameraId && cameras[0]) {
-        setSelectedCameraId(cameras[0].deviceId);
+
+      let nextCameraId = selectedCameraId;
+      let nextMicId = selectedMicId;
+      let nextSpeakerId = selectedSpeakerId;
+
+      if (!nextCameraId && cameras[0]) {
+        nextCameraId = cameras[0].deviceId;
+        setSelectedCameraId(nextCameraId);
       }
-      if (!selectedMicId && mics[0]) {
-        setSelectedMicId(mics[0].deviceId);
+      if (!nextMicId && mics[0]) {
+        nextMicId = mics[0].deviceId;
+        setSelectedMicId(nextMicId);
       }
-      if (!selectedSpeakerId && speakers[0]) {
-        setSelectedSpeakerId(speakers[0].deviceId);
+      if (!nextSpeakerId && speakers[0]) {
+        nextSpeakerId = speakers[0].deviceId;
+        setSelectedSpeakerId(nextSpeakerId);
       }
+
       if (cameras.length === 0) {
         setPreviewError('No camera detected.');
       }
@@ -585,9 +595,12 @@ function App() {
       if (speakers.length === 0 && typeof HTMLMediaElement.prototype.setSinkId !== 'undefined') {
         setErrorMessage('No speaker output device found.');
       }
+
+      return { nextCameraId, nextMicId, nextSpeakerId };
     } catch (error) {
       setErrorMessage('Unable to query media devices.');
       console.error('Unable to enumerate devices', error);
+      return { nextCameraId: selectedCameraId, nextMicId: selectedMicId, nextSpeakerId: selectedSpeakerId };
     }
   }
 
@@ -621,17 +634,14 @@ function App() {
     setErrorMessage('');
 
     try {
-      await enumerateMediaDevices();
-      if (!selectedCameraId) {
-        throw new Error('No camera selected');
-      }
-      if (!selectedMicId) {
-        throw new Error('No microphone selected');
-      }
+      const { nextCameraId, nextMicId, nextSpeakerId } = await enumerateMediaDevices();
+      const cameraId = selectedCameraId || nextCameraId;
+      const micId = selectedMicId || nextMicId;
+      const speakerId = selectedSpeakerId || nextSpeakerId;
 
       const constraints = {
-        video: selectedCameraId ? { deviceId: { exact: selectedCameraId } } : true,
-        audio: selectedMicId ? { deviceId: { exact: selectedMicId } } : true
+        video: cameraId ? { deviceId: { exact: cameraId } } : true,
+        audio: micId ? { deviceId: { exact: micId } } : true
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       cameraStreamRef.current = stream;
@@ -1170,6 +1180,18 @@ function App() {
                             >
                               Eraser
                             </button>
+                            <div className="toolbar-group">
+                              <label>Size</label>
+                              <input
+                                type="range"
+                                min="1"
+                                max="16"
+                                value={eraserSize}
+                                onChange={(e) => setEraserSize(Number(e.target.value))}
+                              />
+                              <span>{eraserSize}px</span>
+                            </div>
+                            
                             <button type="button" className="toolbar-button" onClick={clearBoard}>
                               Clear
                             </button>
