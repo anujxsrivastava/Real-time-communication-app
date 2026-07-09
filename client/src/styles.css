@@ -352,6 +352,31 @@ body, html, #root {
   transition: opacity .22s ease, transform .22s ease, border-color .22s ease, box-shadow .22s ease;
 }
 
+.video-tile.active-speaker {
+  border-color: rgba(56, 189, 248, 0.8);
+  box-shadow:
+    0 0 0 2px rgba(56, 189, 248, 0.22),
+    0 24px 90px rgba(56, 189, 248, 0.12);
+}
+
+.video-tile.pinned {
+  border-color: rgba(147, 197, 253, 0.95);
+  box-shadow:
+    0 0 0 2px rgba(147, 197, 253, 0.26),
+    0 24px 90px rgba(147, 197, 253, 0.10);
+}
+
+.video-tile.speaking-anim {
+  animation: speakingPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes speakingPulse {
+  0% { transform: scale(1); filter: saturate(1); }
+  40% { transform: scale(1.01); filter: saturate(1.12); }
+  100% { transform: scale(1); filter: saturate(1); }
+}
+
+
 .video-box {
   width: 100%;
   height: 100%;

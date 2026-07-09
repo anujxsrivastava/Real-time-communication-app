@@ -55,12 +55,22 @@ function App() {
   const [screenSharing, setScreenSharing] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [remoteScreenShareUsers, setRemoteScreenShareUsers] = useState([]);
+  const [galleryMode, setGalleryMode] = useState('gallery'); // 'gallery' | 'spotlight'
+  const [pinnedPeerId, setPinnedPeerId] = useState(null);
+  const [activeSpeakerPeerId, setActiveSpeakerPeerId] = useState(null);
+  const [audioLevelsReady, setAudioLevelsReady] = useState(false);
+
   const fileInputRef = useRef(null);
   const previewVideoRef = useRef(null);
   const meetingVideoRef = useRef(null);
   const webrtcRef = useRef(null);
   const peersRef = useRef({});
   const canvasRef = useRef(null);
+
+  const audioContextRef = useRef(null);
+  const analyserMapRef = useRef(new Map()); // peer.userId => { analyser, data, source, track }
+  const rafAudioRef = useRef(null);
+
 
   const chatListRef = useRef(null);
   const chatEndRef = useRef(null);
@@ -846,6 +856,109 @@ function App() {
     meetingVideoRef.current.play().catch(() => {});
   }, [joined]);
 
+  // Lightweight active-speaker detection (UI-only). Uses existing remote audio tracks.
+  useEffect(() => {
+    if (!joined) return;
+
+    const setupAnalyser = async () => {
+      try {
+        if (!audioContextRef.current) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          audioContextRef.current = new Ctx();
+        }
+
+        const nextMap = new Map();
+        const levelState = new Map();
+
+        const peers = Object.entries(peersRef.current || {});
+        peers.forEach(([userId, peer]) => {
+          const stream = peer?.stream;
+          if (!stream) return;
+          const audioTracks = stream.getAudioTracks?.() || [];
+          const track = audioTracks.find(t => t && t.enabled !== false) || audioTracks[0];
+          if (!track) return;
+
+          const mediaStream = new MediaStream([track]);
+          const source = audioContextRef.current.createMediaStreamSource(mediaStream);
+          const analyser = audioContextRef.current.createAnalyser();
+          analyser.fftSize = 2048;
+          analyser.smoothingTimeConstant = 0.7;
+          const data = new Uint8Array(analyser.frequencyBinCount);
+
+          nextMap.set(userId, { analyser, data, source, track });
+          levelState.set(userId, 0);
+        });
+
+        analyserMapRef.current = nextMap;
+        if (nextMap.size === 0) {
+          setAudioLevelsReady(false);
+          return;
+        }
+
+        setAudioLevelsReady(true);
+
+        const tick = () => {
+          let best = null;
+          let bestLevel = 0;
+
+          analyserMapRef.current.forEach((entry, userId) => {
+            try {
+              entry.analyser.getByteFrequencyData(entry.data);
+              let sum = 0;
+              for (let i = 0; i < entry.data.length; i++) sum += entry.data[i];
+              const level = sum / (entry.data.length * 255);
+              levelState.set(userId, level);
+
+              if (level > bestLevel) {
+                bestLevel = level;
+                best = userId;
+              }
+            } catch {
+              // ignore
+            }
+          });
+
+          const threshold = 0.06;
+          if (best && bestLevel >= threshold) setActiveSpeakerPeerId(best);
+          else setActiveSpeakerPeerId(null);
+
+          rafAudioRef.current = window.requestAnimationFrame(tick);
+        };
+
+        rafAudioRef.current = window.requestAnimationFrame(tick);
+      } catch {
+        setAudioLevelsReady(false);
+      }
+    };
+
+    setupAnalyser();
+
+    return () => {
+      if (rafAudioRef.current) {
+        window.cancelAnimationFrame(rafAudioRef.current);
+      }
+      rafAudioRef.current = null;
+
+      analyserMapRef.current.forEach((entry) => {
+        try {
+          entry.source?.disconnect?.();
+        } catch {}
+      });
+      analyserMapRef.current.clear();
+
+      // Hard dispose on cleanup to prevent memory leaks.
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close().catch(() => {});
+      }
+      audioContextRef.current = null;
+      setAudioLevelsReady(false);
+      setActiveSpeakerPeerId(null);
+    };
+  }, [joined, peerStreams, cameraOff]);
+
+
+
   useEffect(() => {
     if (activeTab === 'chat' && chatEndRef.current) {
       chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -1082,9 +1195,34 @@ function App() {
                       const participant = participants[peer.userId] || {};
                       const hasStream = Boolean(peer.stream);
                       const cameraOffForPeer = Boolean(participant.cameraOff);
+                      const isPinned = pinnedPeerId && pinnedPeerId === peer.userId;
+                      const isActiveSpeaker = activeSpeakerPeerId && activeSpeakerPeerId === peer.userId;
+                      const shouldAnimateSpeaking = Boolean(isActiveSpeaker) && !cameraOffForPeer;
+
+                      const tileClasses = [
+                        'video-tile',
+                        isActiveSpeaker ? 'active-speaker' : '',
+                        isPinned ? 'pinned' : '',
+                        shouldAnimateSpeaking ? 'speaking-anim' : ''
+                      ].filter(Boolean).join(' ');
 
                       return (
-                        <div key={peer.id} className="video-tile" data-entering="true">
+                        <div
+                          key={peer.id}
+                          className={tileClasses}
+                          data-entering="true"
+                          onClick={() => {
+                            setPinnedPeerId(prev => (prev === peer.userId ? null : peer.userId));
+                          }}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setPinnedPeerId(prev => (prev === peer.userId ? null : peer.userId));
+                            }
+                          }}
+                        >
                           {hasStream && !cameraOffForPeer ? (
                             <video
                               autoPlay
@@ -1117,12 +1255,14 @@ function App() {
                                 <span className={`tile-icon ${participant.micMuted ? 'off' : ''}`}>{participant.micMuted ? '🎤 Off' : '🎤 On'}</span>
                                 <span className={`tile-icon ${participant.cameraOff ? 'off' : ''}`}>{participant.cameraOff ? '📷 Off' : '📷 On'}</span>
                                 {participant.screenSharing && <span className="tile-icon sharing">🖥️</span>}
+                                {isPinned && <span className="tile-icon">📌</span>}
                               </div>
                             </div>
                           </div>
                         </div>
                       );
                     })}
+
                   </section>
 
                   {(activeTab !== 'video' || participantsOpen) && (
