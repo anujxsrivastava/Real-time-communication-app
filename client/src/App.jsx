@@ -62,6 +62,7 @@ function App() {
   const cameraStreamRef = useRef(null);
   const [eraserSize, setEraserSize] = useState(10);
   
+  
   useEffect(() => {
     if (!token) return;
 
@@ -119,18 +120,55 @@ function App() {
     });
 
     socketRef.current.on('signal', async ({ userId, signal }) => {
-      const peer = peersRef.current[userId];
-      if (!peer) return;
+
+  let peer = peersRef.current[userId];
+
+  if (!peer && signal.type === "offer") {
+
+    peer = createPeer(userId, false);
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach(track =>
+        peer.addTrack(track, localStreamRef.current)
+      );
+    }
+  }
+
+  if (!peer) return;
       if (signal.type === 'offer') {
         await peer.setRemoteDescription(new RTCSessionDescription(signal));
         const answer = await peer.createAnswer();
         await peer.setLocalDescription(answer);
         socketRef.current.emit('signal', { roomId, target: userId, signal: peer.localDescription });
       } else if (signal.type === 'answer') {
-        await peer.setRemoteDescription(new RTCSessionDescription(signal));
-      } else if (signal.candidate) {
-        await peer.addIceCandidate(new RTCIceCandidate(signal.candidate));
-      }
+  if (peer.signalingState !== "have-local-offer") {
+    console.warn(
+      "Ignoring unexpected answer. Current state:",
+      peer.signalingState
+    );
+    return;
+  }
+
+  await peer.setRemoteDescription(new RTCSessionDescription(signal));
+} else if (signal.candidate) {
+
+  try {
+
+    if (peer.remoteDescription) {
+
+      await peer.addIceCandidate(
+        new RTCIceCandidate(signal.candidate)
+      );
+
+    }
+
+  } catch (err) {
+
+    console.error(err);
+
+  }
+
+}
     });
 
     socketRef.current.on('whiteboard-action', action => {
@@ -745,7 +783,7 @@ function App() {
       setSharingScreen(true);
       setScreenSharing(true);
       localStreamRef.current = screenStream;
-      if (localVideoRef.current) localVideoRef.current.srcObject = screenStream;
+      if (meetingVideoRef.current) meetingVideoRef.current.srcObject = screenStream;
 
       const screenTrack = screenStream.getVideoTracks()[0];
       replaceVideoTrack(screenTrack);
@@ -774,7 +812,7 @@ function App() {
         replaceVideoTrack(cameraTrack);
       }
       localStreamRef.current = cameraStreamRef.current;
-      if (localVideoRef.current) localVideoRef.current.srcObject = cameraStreamRef.current;
+      if (meetingVideoRef.current) meetingVideoRef.current.srcObject = cameraStreamRef.current;
     }
 
     setScreenSharing(false);
@@ -788,11 +826,11 @@ function App() {
 
     peer.onicecandidate = event => {
       if (event.candidate) {
-        socketRef.current.emit('signal', { roomId, signal: { candidate: event.candidate } });
+        socketRef.current.emit('signal', { roomId,target: userId, signal: { candidate: event.candidate } });
       }
     };
 
-    peer.ontrack = event => {
+    peer.ontrack = ({ streams: [stream] }) => {
       const stream = event.streams[0];
       const streamKey = `${userId}-${stream.id}`;
       setPeerStreams(prev => [
@@ -805,10 +843,22 @@ function App() {
 
     if (isOfferer) {
       peer.onnegotiationneeded = async () => {
-        const offer = await peer.createOffer();
-        await peer.setLocalDescription(offer);
-        socketRef.current.emit('signal', { roomId, target: userId, signal: offer });
-      };
+  if (peer.signalingState !== "stable") return;
+
+  try {
+    const offer = await peer.createOffer();
+
+    await peer.setLocalDescription(offer);
+
+    socketRef.current.emit("signal", {
+      roomId,
+      target: userId,
+      signal: peer.localDescription
+    });
+  } catch (err) {
+    console.error(err);
+  }
+};
     }
 
     return peer;
