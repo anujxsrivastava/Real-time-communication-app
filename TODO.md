@@ -1,8 +1,8 @@
-# TODO - Final WebRTC fixes
+# TODO - Toolbar redesign (Whiteboard)
 
-- [ ] Move `createWebRTCManager()` creation into `joinRoom()` immediately before `socket.emit('join-room')`.
-- [ ] Ensure we do not create the manager inside `existing-peers` handler.
-- [ ] Replace `socket.on('user-left')` logic with `webrtcRef.current?.closePeer(userId)` (and keep any non-peer state cleanup).
-- [ ] Replace all peer/track cleanup inside `endMeeting()` with `webrtcRef.current?.cleanup()`.
-- [ ] Ensure `App.jsx` does not directly call `peer.close()`, `track.stop()`, or manipulate `peersRef` (those should be in WebRTC layer).
+- [x] Update `client/src/App.jsx` whiteboard toolbar markup to grouped layout (Drawing / Appearance / History / Actions) with icon + label underneath.
+- [x] Update `client/src/styles.css` to style the new grouped toolbar: consistent button/icon sizing, spacing, alignment, and modern look.
+- [x] Verify handlers remain unchanged (Draw/Eraser toggle, Color/Brush/Eraser size controls, Clear/Undo/Redo).
+- [x] Run front-end build/dev check.
+
 

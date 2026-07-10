@@ -1,7 +1,7 @@
-:root {
+ :root {
   font-family: Inter, system-ui, sans-serif;
   background: #202124;
-  color: #e8eaed;
+  color: #060606;
 }
 
 body, html, #root {
@@ -21,6 +21,8 @@ body, html, #root {
   gap: 24px;
   max-width: 420px;
   margin: 0 auto;
+  color: #e0e1e4;
+  text-align: center;
 }
 
 .auth-tabs {
@@ -52,6 +54,7 @@ body, html, #root {
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
   display: grid;
   gap: 14px;
+  color: #000;
 }
 
 .auth-form h2 {
@@ -147,7 +150,7 @@ body, html, #root {
   background: #2e3136;
   border-radius: 24px;
   box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
-  padding: 28px;
+  padding: 20px;
 }
 
 .preview-card {
@@ -203,11 +206,12 @@ body, html, #root {
 .prejoin-header h1 {
   margin: 0;
   font-size: 2.2rem;
+  color: #e6e9ef;
 }
 
 .prejoin-subtitle {
   margin: 8px 0 24px;
-  color: #6b7280;
+  color: #e6e9ef;
 }
 
 .prejoin-details {
@@ -218,7 +222,7 @@ body, html, #root {
 
 .prejoin-details label {
   font-size: 0.95rem;
-  color: #374151;
+  color: #dddfe3;
   font-weight: 700;
 }
 
@@ -241,11 +245,15 @@ body, html, #root {
   font-weight: 700;
   cursor: pointer;
 }
+.thumbnail-empty {
+  color: #fff;
+}
 
 .join-now-button:disabled {
   opacity: 0.65;
   cursor: not-allowed;
 }
+
 
 @media (max-width: 980px) {
   .prejoin-shell {
@@ -289,12 +297,26 @@ body, html, #root {
 
 
 
-.meeting-main {
+/* .meeting-main {
   min-height: calc(100vh - 120px);
   position: relative;
   padding-bottom: 120px;
+} */
+.main-presentation{
+    width:100%;
+    max-width:1200px;
+    flex:1;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+     flex-direction:column;
 }
+.main-presentation-tile{
+    width:100%;
+    flex:1;
 
+    display:flex;
+}
 .meeting-content {
   display: flex;
   gap: 24px;
@@ -303,18 +325,7 @@ body, html, #root {
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
-}
-
-.video-grid {
-  display: grid;
-  gap: 14px;
-  width: 100%;
-  max-width: 100%;
-  flex: 3 1 0;
-  min-width: 0;
-  transition: flex 0.3s ease, max-width 0.3s ease;
-  /* Default mobile */
-  grid-template-columns: repeat(1, minmax(0, 1fr));
+  transition: flex 220ms ease, max-width 220ms ease, gap 220ms ease;
 }
 
 /* Desktop/tablet adaptive layouts (Meet-like) */
@@ -529,9 +540,6 @@ body, html, #root {
   }
 }
 
-/* Keep video cards clickable container-like */
-.video-card { background: transparent; box-shadow: none; border: none; min-height: 0; }
-
 
 .video-card {
   background: transparent;
@@ -545,19 +553,21 @@ body, html, #root {
 
 .peer-video-card { min-height: 0; }
 
-.main-video-card { grid-column: span 2; min-height: 0; }
+
 
 /* video-box moved to .video-box earlier with aspect ratio */
 
 
 .video-placeholder {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 24px;
+  width:100%;
+    height:100%;
+    max-width:1200px;
+    margin:0 auto;
+
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
   background: linear-gradient(180deg, #111827, #1f2937);
   color: #f8fafc;
 }
@@ -812,16 +822,7 @@ body, html, #root {
   cursor: pointer;
 }
 
-.participant-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 18px;
-  padding: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
+
 
 .drawer-participants .participant-item {
   display: flex;
@@ -867,13 +868,10 @@ body, html, #root {
 
 @media (max-width: 1024px) {
   .video-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 320px;
   }
 
-  .main-video-card {
-    min-height: 50vh;
-  }
-
+ 
   .meeting-drawer {
     position: fixed;
     width: 100%;
@@ -990,14 +988,9 @@ body, html, #root {
 }
 
 
-.video-card {
-  min-height: 320px;
-}
 
-.main-video-card {
-  min-height: calc(50vh - 24px);
-  max-height: 520px;
-}
+
+
 
 @media (max-width: 820px) {
 
@@ -1084,9 +1077,7 @@ body, html, #root {
   color: white;
 }
 
-.video-card {
-  position: relative;
-}
+
 
 .video-overlay {
   position: absolute;
@@ -1198,6 +1189,10 @@ body, html, #root {
   padding: 12px;
   border-radius: 14px;
   background: #f8fafc;
+  align-items: center;
+  justify-content: space-between;
+    /* background: rgba(255, 255, 255, 0.06); */  
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .participant-status {
@@ -1279,13 +1274,28 @@ body, html, #root {
   display: grid;
   grid-template-columns: 1fr;
   gap: 18px;
-  align-items: stretch;
+  align-items: stretch; 
+  width: 100%;
+  max-width: 100%;
+  flex: 3 1 0;
+  min-width: 0;
+  transition: flex 0.3s ease, max-width 0.3s ease;
+  /* Default mobile */
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+
 }
 
-.video-stage {
-  display: grid;
-  gap: 16px;
-  position: relative;
+.video-stage{
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    height: 100%;
+
+    justify-content: flex-start;
+    align-items: stretch;
 }
 
 .video-card {
@@ -1293,13 +1303,18 @@ body, html, #root {
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 12px 34px rgba(15, 23, 42, 0.08);
-  position: relative;
+  position: relative;  
+  min-height: 320px;
 }
 
 .main-video-card {
   min-height: 46vh;
   max-height: 520px;
-}
+  min-height: calc(50vh - 24px);
+  max-height: 520px;
+  min-height: 50vh;
+  grid-column: span 2; min-height: 0; }
+
 
 .video-box {
   width: 100%;
@@ -1319,7 +1334,28 @@ body, html, #root {
   text-align: center;
   color: #374151;
 }
+.video-placeholder{
+    flex:1;
 
+    width:100%;
+
+    display:flex;
+    flex-direction:column;
+
+    justify-content:center;
+    align-items:center;
+
+    border-radius:20px;
+}
+
+.thumbnail-strip{
+    width:100%;
+
+    display:flex;
+    gap:12px;
+
+    margin-top:16px;
+}
 .placeholder-icon {
   font-size: 2rem;
   margin-bottom: 12px;
@@ -1611,5 +1647,515 @@ body, html, #root {
 
 .file-action-link:hover {
   background: #eef2ff;
+}
+
+.empty-state-label{
+    margin-bottom:12px;
+
+    color:white;
+
+    font-size:18px;
+
+    font-weight:600;
+}
+
+
+.meeting-content.meeting-whiteboard-primary .video-stage {
+  height: 100%;
+}
+
+.meeting-content.meeting-whiteboard-primary {
+  gap: 16px;
+}
+
+/* Make whiteboard feel like the primary workspace */
+.meeting-content.meeting-whiteboard-primary .whiteboard-panel {
+  flex: 1;
+}
+
+
+.meeting-content.meeting-whiteboard-primary .drawer-panel {
+  min-height: 520px;
+  max-height: calc(100vh - 220px);
+  transition: min-height 240ms ease, max-height 240ms ease;
+}
+
+/* Whiteboard should dominate desktop/tablet */
+@media (min-width: 900px) {
+  .meeting-content.meeting-whiteboard-primary {
+    align-items: stretch;
+  }
+.meeting-content.meeting-whiteboard-primary .meeting-drawer {
+    flex: 0 0 100%;
+    max-width: 70%;
+  }
+  .meeting-content.meeting-whiteboard-primary .video-stage {
+    flex: 0 0 50%;
+    max-width: 70%;
+  }
+}
+
+/* Mobile: stack, whiteboard fills most screen */
+@media (max-width: 1100px) {
+  .meeting-content.meeting-whiteboard-primary {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .meeting-content.meeting-whiteboard-primary .meeting-drawer {
+    width: 100%;
+    max-width: 100%;
+  }
+  .meeting-content.meeting-whiteboard-primary .drawer-panel {
+    max-height: none;
+  }
+}
+
+/* Make toolbar feel less crowded */
+.whiteboard-toolbar {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.whiteboard-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.whiteboard-toolbar-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.whiteboard-toolbar-section-title {
+  width: 100%;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: rgba(255, 255, 255, 0.78);
+  margin-bottom: 2px;
+}
+
+.whiteboard-toolbar-section.actions-section {
+  min-width: 160px;
+}
+
+/* Icon tile buttons */
+.toolbar-icon-tile {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255,255,255,0.92);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+  user-select: none;
+}
+
+.toolbar-icon-tile:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.toolbar-icon-tile:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.toolbar-icon-tile.active {
+  border-color: rgba(96, 165, 250, 0.65);
+  background: rgba(37, 99, 235, 0.22);
+}
+
+.toolbar-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.toolbar-icon-tile.clear-tile.active,
+.toolbar-icon-tile.clear-tile {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(220, 38, 38, 0.12);
+}
+
+.toolbar-label {
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-align: center;
+  color: rgba(255,255,255,0.92);
+}
+
+/* Tile-like groups for color/range */
+.toolbar-group.tile-group {
+  display: grid;
+  grid-template-columns: auto;
+  grid-template-rows: auto auto auto;
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
+  padding: 6px 6px;
+}
+
+.tile-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.tile-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.tile-label {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: rgba(255,255,255,0.9);
+}
+
+.color-input {
+  width: 44px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.range-wrap {
+  width: 150px;
+}
+
+.tile-value {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: rgba(255,255,255,0.72);
+}
+
+/* Keep canvas visible; only scroll if needed */
+.drawer-panel.whiteboard-panel {
+  overflow: hidden;
+}
+
+.whiteboard-panel .whiteboard {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  /* keep canvas as the primary workspace */
+  min-height: 0;
+  max-height: none;
+  object-fit: contain;
+}
+/* Make toolbar feel less crowded */
+.whiteboard-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+/* Compact toolbar (Excalidraw-like) */
+.whiteboard-toolbar.compact-toolbar {
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.18);
+  margin: 0;
+}
+
+.compact-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 56px;
+}
+
+.compact-toolbar-row::-webkit-scrollbar {
+  height: 6px;
+}
+
+.compact-toolbar-row::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.16);
+  border-radius: 999px;
+}
+
+.wb-icon {
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255,255,255,0.92);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+}
+
+.wb-icon:focus-visible {
+  outline: 2px solid rgba(96, 165, 250, 0.75);
+  outline-offset: 2px;
+}
+
+.wb-icon:hover {
+  background: rgba(255, 255, 255, 0.10);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22);
+}
+
+.wb-icon:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.wb-icon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.wb-icon.active {
+  border-color: rgba(96, 165, 250, 0.65);
+  background: rgba(37, 99, 235, 0.22);
+}
+
+.wb-icon.danger {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(220, 38, 38, 0.12);
+}
+
+.wb-icon-glyph {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.wb-color {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.wb-divider {
+  opacity: 0.6;
+  font-weight: 900;
+}
+
+.wb-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  min-width: 160px;
+}
+
+.wb-slider-value {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: rgba(255,255,255,0.78);
+  width: 56px;
+  text-align: right;
+  user-select: none;
+}
+
+.wb-range {
+  width: 100%;
+  height: 18px;
+}
+
+@media (max-width: 760px) {
+  .wb-slider {
+    min-width: 140px;
+  }
+}
+
+.toolbar-icon-tile {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255,255,255,0.92);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+  user-select: none;
+}
+
+.toolbar-icon-tile:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.toolbar-icon-tile:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.toolbar-icon-tile.active {
+  border-color: rgba(96, 165, 250, 0.65);
+  background: rgba(37, 99, 235, 0.22);
+}
+
+.toolbar-icon-tile.clear-tile.active,
+.toolbar-icon-tile.clear-tile {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(220, 38, 38, 0.12);
+}
+
+.toolbar-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.toolbar-label {
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-align: center;
+  color: rgba(255,255,255,0.92);
+}
+
+/* Tile-like groups for color/range */
+.toolbar-group.tile-group {
+  display: grid;
+  grid-template-columns: auto;
+  grid-template-rows: auto auto auto;
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
+  padding: 6px 6px;
+}
+
+.tile-control {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.tile-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.tile-label {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: rgba(255,255,255,0.9);
+}
+
+.color-input {
+  width: 44px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.range-wrap {
+  width: 150px;
+}
+
+.tile-value {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: rgba(255,255,255,0.72);
+}
+
+/* Keep canvas visible; only scroll if needed */
+.drawer-panel.whiteboard-panel {
+  overflow: hidden;
+}
+
+.whiteboard-panel .whiteboard {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  /* keep canvas as the primary workspace */
+  min-height: 0;
+  max-height: none;
+  object-fit: contain;
+}
+
+/* Ensure toolbar/header take minimal space so canvas can fill ~80-85% */
+.drawer-panel.whiteboard-panel {
+  padding: 16px;
+  gap: 12px;
+}
+
+.drawer-panel.whiteboard-panel .drawer-header {
+  margin-bottom: 2px;
+}
+
+.drawer-panel.whiteboard-panel .whiteboard-toolbar {
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.drawer-panel.whiteboard-panel canvas.whiteboard {
+  margin: 0;
+  display: block;
+}
+
+.whiteboard-panel .whiteboard {
+  flex: 1;
+  height: auto;
+  min-height: 360px;
+  max-height: calc(100vh - 420px);
+}
+
+@media (max-width: 760px) {
+  .whiteboard-panel .whiteboard {
+    min-height: 260px;
+    max-height: calc(100vh - 340px);
+  }
+}
+
+/* Responsive toolbar buttons */
+@media (max-width: 760px) {
+  .whiteboard-toolbar {
+    gap: 10px;
+  }
+  .whiteboard-toolbar input[type="range"] {
+    width: 160px;
+  }
 }
 

@@ -1,95 +1,228 @@
-Next Phase (Phase 2B.2)
+Files Allowed
 
-This is where I'd focus next.
+You may modify only:
 
-1. Screen Share Layout ⭐⭐⭐⭐⭐
+client/src/App.jsx
+client/src/styles.css
 
-This is the single biggest UX improvement remaining.
+Do NOT modify:
+
+client/src/webrtc/*
+Whiteboard synchronization
+Socket events
+Drawing logic
+Canvas drawing behavior
+Chat
+File sharing
+Screen sharing
+Participant management
+
+The goal is to improve presentation only.
+
+1. Make Whiteboard the Primary Workspace
+
+When activeTab === "whiteboard":
+
+The whiteboard should visually become the main focus of the meeting.
+
+Current layout roughly feels like:
+
+Meeting     Whiteboard
+40%         60%
+
+Change it to approximately:
+
+Meeting     Whiteboard
+30%         70%
+
+(or similar responsive proportions)
+
+The whiteboard should clearly dominate the screen.
+
+2. Maximize Canvas Area
+
+The canvas is currently too small.
+
+Requirements:
+
+Canvas should occupy around 80–85% of the whiteboard panel.
+Toolbar should occupy minimal space.
+Remove unnecessary empty padding.
+Use available screen space efficiently.
+
+The canvas should feel like the primary workspace.
+
+3. Complete Toolbar Redesign
+
+The current toolbar is vertically stacked and wastes space.
 
 Current:
 
-Grid
+Color
 
-Desired:
+Brush
 
-+--------------------------------------+
-|                                      |
-|         Shared Screen                |
-|                                      |
-+--------------------------------------+
+Draw
 
-+-----+ +-----+ +-----+
-| Me  | | A   | | B   |
-+-----+ +-----+ +-----+
-2. Gallery / Spotlight
+Eraser
 
-Add:
+Size
 
-Gallery
-Spotlight
+Clear
 
-Gallery:
+Undo
 
-A B
-C D
+Redo
 
-Spotlight:
-
-AAAAAAAAAAA
-
-B C D
-3. Better Empty States
-
-Instead of
-
-Black tile
-
-show
-
-Waiting for participants...
-
-or
-
-Connecting...
-
-or
-
-Camera Off
-4. Join / Leave Animations
-
-Simple CSS transitions:
-
-fade
-scale
-opacity
-
-will make the application feel much smoother.
-
-5. Network Indicator
-
-Don't use getStats() yet.
-
-Just build the UI component.
+Redesign into grouped sections.
 
 Example:
 
-📶 Excellent
+Drawing
 
-Later you can wire it to WebRTC stats.
+🖊 (in placeholder Draw )    🩹 (in placeholder Eraser) 🎨 (in placeholder Color)  🖌️  (in placeholder Brush Size) ↶ (in placeholder Undo)      ↷ (in placeholder Redo) 🗑 (in placeholder Clear)
 
-After Phase 2B
+Requirements:
 
-Once those features are finished, I wouldn't keep polishing the meeting UI. I'd move to features that users expect from a mature conferencing app.
+Better spacing.
+Better alignment.
+placeholder name come below that particular icon
+Consistent button and eraser sizes.
+Consistent icon sizes.
+Modern appearance.
 
-For example:
+Keep all existing functionality unchanged.
 
-Meeting timer
-Raise hand
-Participant search
-Keyboard shortcuts
-Emoji reactions
-Full-screen participant
-Recording indicator
-Background blur
-Virtual backgrounds
-Live captions (future enhancement)
+4. Improve Whiteboard Header
+
+Current:
+
+Whiteboard          ×
+
+Improve to a cleaner header.
+
+Example:
+
+📝 Whiteboard                     ✕
+
+Collaborate in real time
+
+Requirements:
+
+Better spacing.
+Better typography.
+Larger close button.
+Hover effect.
+Consistent with the meeting UI.
+5. Improve Background Hierarchy
+
+Currently the toolbar area uses a large grey container.
+
+Replace it with a cleaner hierarchy:
+
+White canvas
+Subtle border
+Soft shadow
+Dark toolbar/header matching the meeting theme
+Consistent border radius
+
+The whiteboard should visually feel like part of the application.
+
+6. Remove Visual Clutter
+
+Reduce unnecessary:
+
+Empty spacing
+Large grey blocks
+Default browser appearance where possible
+
+The interface should feel clean and intentional.
+
+7. Better Button Design
+
+Improve:
+
+Draw
+Eraser
+Undo
+Redo
+Clear
+
+Requirements:
+
+Equal heights.
+Consistent widths.
+Better hover effects.
+Better active state.
+Modern styling.
+Consistent spacing.
+8. Improve Sliders & Color Picker
+
+Keep functionality unchanged.
+
+Improve visual presentation:
+
+Better alignment.
+Better spacing.
+Consistent sizing.
+
+Do not replace browser functionality if unnecessary.
+
+9. Improve Meeting Side
+
+While Whiteboard is open:
+
+The meeting area should still look polished.
+
+Improve:
+
+Presentation alignment.
+Empty states.
+Thumbnail spacing.
+Video positioning.
+
+The meeting side should not feel abandoned.
+
+10. Smooth Animations
+
+Animate:
+
+Opening Whiteboard.
+Closing Whiteboard.
+Resizing meeting area.
+Toolbar appearance.
+
+Use lightweight CSS transitions (approximately 200–300ms).
+
+Avoid sudden layout jumps.
+
+11. Responsive Design
+
+Desktop
+
+Whiteboard dominant.
+Meeting compact.
+
+Tablet
+
+Whiteboard remains dominant.
+Responsive toolbar.
+
+Mobile
+
+Whiteboard occupies most of the screen.
+Toolbar adapts to available width.
+Canvas remains usable.
+12. Preserve Existing Functionality
+
+Do not change:
+
+Drawing behavior.
+Undo/Redo logic.
+Whiteboard synchronization.
+Socket events.
+WebRTC.
+Participant state.
+Meeting functionality.
+
+Only improve presentation

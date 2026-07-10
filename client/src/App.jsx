@@ -7,7 +7,7 @@ import { createWebRTCManager } from './webrtc/index';
 const SERVER_URL =
   import.meta.env.VITE_SERVER_URL || "http://localhost:4000";
 
-function App() {
+  function App() {
   const [token, setToken] = useState('');
   const [me, setMe] = useState(null);
   const [authMode, setAuthMode] = useState('login');
@@ -55,10 +55,17 @@ function App() {
   const [screenSharing, setScreenSharing] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [remoteScreenShareUsers, setRemoteScreenShareUsers] = useState([]);
-  const [galleryMode, setGalleryMode] = useState('gallery'); // 'gallery' | 'spotlight'
+
+  // 'gallery' | 'spotlight'
+  const [galleryMode, setGalleryMode] = useState('gallery');
+
   const [pinnedPeerId, setPinnedPeerId] = useState(null);
   const [activeSpeakerPeerId, setActiveSpeakerPeerId] = useState(null);
   const [audioLevelsReady, setAudioLevelsReady] = useState(false);
+
+  // Spotlight selection (UI-only)
+  const [spotlightPeerId, setSpotlightPeerId] = useState(null);
+
 
   const fileInputRef = useRef(null);
   const previewVideoRef = useRef(null);
@@ -1122,147 +1129,171 @@ function App() {
           <main className="meeting-main">
             {joined && (
               <>
-                <div className={`meeting-content ${activeTab === 'whiteboard' ? 'whiteboard-active' : ''} ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''}`}>
-                  <section
-                    className={`video-grid ${(() => {
-                      const remoteIds = Object.keys(participants || {}).filter((id) => !(socketRef.current?.id && id === socketRef.current.id));
-                      const count = Math.max(0, remoteIds.length);
-                      if (count <= 1) return 'grid-2';
-                      if (count === 2) return 'grid-2';
-                      if (count === 3) return 'grid-3';
-                      if (count === 4) return 'grid-4';
-                      if (count === 5) return 'grid-5';
-                      if (count === 6) return 'grid-6';
-                      if (count === 7) return 'grid-7';
-                      return 'grid-9';
-                    })()} `}
-                  >
-                    <div className="video-card main-video-card">
-                      {/* Floating local self-view (PiP) */}
-                      {joined && (
-                        <div
-                          className="self-view"
-                          style={{ left: selfViewPos.x || undefined, top: selfViewPos.y || undefined }}
-                          onPointerDown={(e) => {
-                            const el = e.currentTarget;
-                            selfDragRef.current.dragging = true;
-                            selfDragRef.current.startX = e.clientX;
-                            selfDragRef.current.startY = e.clientY;
-                            selfDragRef.current.originX = selfViewPos.x;
-                            selfDragRef.current.originY = selfViewPos.y;
-                            el.setPointerCapture?.(e.pointerId);
-                          }}
-                          onPointerMove={(e) => {
-                            if (!selfDragRef.current.dragging) return;
-                            const dx = e.clientX - selfDragRef.current.startX;
-                            const dy = e.clientY - selfDragRef.current.startY;
-                            const nextX = Math.max(8, selfDragRef.current.originX + dx);
-                            const nextY = Math.max(8, selfDragRef.current.originY + dy);
-                            setSelfViewPos({ x: nextX, y: nextY });
-                          }}
-                          onPointerUp={() => {
-                            selfDragRef.current.dragging = false;
-                          }}
-                        >
-                          {localStreamRef.current && !cameraOff ? (
-                            <video ref={meetingVideoRef} autoPlay muted playsInline className="self-video" />
-                          ) : (
-                            <div className="tile-center">
-                              <div className="avatar">{(me?.name || 'You').slice(0, 1).toUpperCase()}</div>
-                              <div style={{ fontWeight: 800 }}>Camera Off</div>
-                            </div>
-                          )}
-                          <div className="tile-overlay">
-                            <div className="tile-name">
-                              <div className="name-pill">{me?.name || 'You'}</div>
-                              <div className="tile-icons">
-                                <span className={`tile-icon ${micMuted ? 'off' : ''}`}>{micMuted ? '🎤 Off' : '🎤 On'}</span>
-                                {screenSharing && <span className="tile-icon sharing">🖥️ Sharing</span>}
-                              </div>
+                <div className={`meeting-content ${activeTab === 'whiteboard' ? 'whiteboard-active' : ''} ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''} ${activeTab === 'whiteboard' ? 'meeting-whiteboard-primary' : ''}`}>
+                  <section className="video-stage">
+                    {/* Floating local self-view (PiP) */}
+                    {joined && (
+                      <div
+                        className="self-view"
+                        style={{ left: selfViewPos.x || undefined, top: selfViewPos.y || undefined }}
+                        onPointerDown={(e) => {
+                          const el = e.currentTarget;
+                          selfDragRef.current.dragging = true;
+                          selfDragRef.current.startX = e.clientX;
+                          selfDragRef.current.startY = e.clientY;
+                          selfDragRef.current.originX = selfViewPos.x;
+                          selfDragRef.current.originY = selfViewPos.y;
+                          el.setPointerCapture?.(e.pointerId);
+                        }}
+                        onPointerMove={(e) => {
+                          if (!selfDragRef.current.dragging) return;
+                          const dx = e.clientX - selfDragRef.current.startX;
+                          const dy = e.clientY - selfDragRef.current.startY;
+                          const nextX = Math.max(8, selfDragRef.current.originX + dx);
+                          const nextY = Math.max(8, selfDragRef.current.originY + dy);
+                          setSelfViewPos({ x: nextX, y: nextY });
+                        }}
+                        onPointerUp={() => {
+                          selfDragRef.current.dragging = false;
+                        }}
+                      >
+                        {localStreamRef.current && !cameraOff ? (
+                          <video ref={meetingVideoRef} autoPlay muted playsInline className="self-video" />
+                        ) : (
+                          <div className="tile-center">
+                            <div className="avatar">{(me?.name || 'You').slice(0, 1).toUpperCase()}</div>
+                            <div style={{ fontWeight: 800 }}>Camera Off</div>
+                          </div>
+                        )}
+                        <div className="tile-overlay">
+                          <div className="tile-name">
+                            <div className="name-pill">{me?.name || 'You'}</div>
+                            <div className="tile-icons">
+                              <span className={`tile-icon ${micMuted ? 'off' : ''}`}>{micMuted ? '🎤 Off' : '🎤 On'}</span>
+                              {screenSharing && <span className="tile-icon sharing">🖥️ Sharing</span>}
                             </div>
                           </div>
                         </div>
-                      )}
-
-                      <div className="video-placeholder">
-                        <div className="placeholder-icon">🎥</div>
-                        <div className="placeholder-title">Meeting</div>
-                        <div className="placeholder-text">Waiting for remote participants…</div>
                       </div>
-                    </div>
+                    )}
 
-                    {peerStreams.map(peer => {
-                      const participant = participants[peer.userId] || {};
-                      const hasStream = Boolean(peer.stream);
-                      const cameraOffForPeer = Boolean(participant.cameraOff);
-                      const isPinned = pinnedPeerId && pinnedPeerId === peer.userId;
-                      const isActiveSpeaker = activeSpeakerPeerId && activeSpeakerPeerId === peer.userId;
-                      const shouldAnimateSpeaking = Boolean(isActiveSpeaker) && !cameraOffForPeer;
+                    {(() => {
+                      const pinnedUserId = pinnedPeerId;
+                      const remoteSharePrimaryUserId = remoteScreenShareUsers?.[0] || null;
 
-                      const tileClasses = [
-                        'video-tile',
-                        isActiveSpeaker ? 'active-speaker' : '',
-                        isPinned ? 'pinned' : '',
-                        shouldAnimateSpeaking ? 'speaking-anim' : ''
-                      ].filter(Boolean).join(' ');
+                      // Spotlight selection (UI-only)
+                      const spotlightUserId = spotlightPeerId;
+
+                      // Priority:
+                      // pinned → active screen share → spotlight → gallery (fallback)
+                      const primaryUserId = pinnedUserId || remoteSharePrimaryUserId || spotlightUserId || (peerStreams?.[0]?.userId ?? null);
+
+
+                      const primaryPeer = primaryUserId ? peerStreams.find(p => p.userId === primaryUserId) : null;
+
+                      const remainingPeers = peerStreams.filter(p => p.userId !== primaryUserId);
+
+                      const renderTile = (peer) => {
+                        const participant = participants[peer.userId] || {};
+                        const hasStream = Boolean(peer.stream);
+                        const cameraOffForPeer = Boolean(participant.cameraOff);
+                        const isPinned = Boolean(pinnedPeerId && pinnedPeerId === peer.userId);
+                        const isActiveSpeaker = Boolean(activeSpeakerPeerId && activeSpeakerPeerId === peer.userId);
+                        const shouldAnimateSpeaking = Boolean(isActiveSpeaker) && !cameraOffForPeer;
+
+                        const tileClasses = [
+                          'video-tile',
+                          isActiveSpeaker ? 'active-speaker' : '',
+                          isPinned ? 'pinned' : '',
+                          shouldAnimateSpeaking ? 'speaking-anim' : ''
+                        ].filter(Boolean).join(' ');
+
+                        return (
+                          <div
+                            key={peer.id}
+                            className={tileClasses}
+                            data-entering="true"
+                            onClick={() => {
+                              setPinnedPeerId(prev => (prev === peer.userId ? null : peer.userId));
+                            }}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setPinnedPeerId(prev => (prev === peer.userId ? null : peer.userId));
+                              }
+                            }}
+                          >
+                            {hasStream && !cameraOffForPeer ? (
+                              <video
+                                autoPlay
+                                playsInline
+                                className="video-box"
+                                ref={(video) => {
+                                  if (video && peer.stream) video.srcObject = peer.stream;
+                                }}
+                              />
+                            ) : (
+                              <div className="tile-center">
+                                {cameraOffForPeer ? (
+                                  <>
+                                    <div className="avatar">{(participant.name || peer.userId).slice(0, 1).toUpperCase()}</div>
+                                    <div style={{ fontWeight: 800 }}>Camera Off</div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div className="tile-spinner" />
+                                    <div style={{ fontWeight: 800 }}>Connecting...</div>
+                                  </>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="tile-overlay">
+                              <div className="tile-name">
+                                <div className="name-pill">{participant.name || peer.userId}</div>
+                                <div className="tile-icons">
+                                  <span className={`tile-icon ${participant.micMuted ? 'off' : ''}`}>{participant.micMuted ? '🎤 Off' : '🎤 On'}</span>
+                                  <span className={`tile-icon ${participant.cameraOff ? 'off' : ''}`}>{participant.cameraOff ? '📷 Off' : '📷 On'}</span>
+                                  {participant.screenSharing && <span className="tile-icon sharing">🖥️</span>}
+                                  {isPinned && <span className="tile-icon">📌</span>}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      };
+
+                      const hasAnyPeers = peerStreams.length > 0;
 
                       return (
-                        <div
-                          key={peer.id}
-                          className={tileClasses}
-                          data-entering="true"
-                          onClick={() => {
-                            setPinnedPeerId(prev => (prev === peer.userId ? null : peer.userId));
-                          }}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setPinnedPeerId(prev => (prev === peer.userId ? null : peer.userId));
-                            }
-                          }}
-                        >
-                          {hasStream && !cameraOffForPeer ? (
-                            <video
-                              autoPlay
-                              playsInline
-                              className="video-box"
-                              ref={(video) => {
-                                if (video && peer.stream) video.srcObject = peer.stream;
-                              }}
-                            />
-                          ) : (
-                            <div className="tile-center">
-                              {cameraOffForPeer ? (
-                                <>
-                                  <div className="avatar">{(participant.name || peer.userId).slice(0, 1).toUpperCase()}</div>
-                                  <div style={{ fontWeight: 800 }}>Camera Off</div>
-                                </>
-                              ) : (
-                                <>
-                                  <div className="tile-spinner" />
-                                  <div style={{ fontWeight: 800 }}>Connecting...</div>
-                                </>
-                              )}
-                            </div>
-                          )}
-
-                          <div className="tile-overlay">
-                            <div className="tile-name">
-                              <div className="name-pill">{participant.name || peer.userId}</div>
-                              <div className="tile-icons">
-                                <span className={`tile-icon ${participant.micMuted ? 'off' : ''}`}>{participant.micMuted ? '🎤 Off' : '🎤 On'}</span>
-                                <span className={`tile-icon ${participant.cameraOff ? 'off' : ''}`}>{participant.cameraOff ? '📷 Off' : '📷 On'}</span>
-                                {participant.screenSharing && <span className="tile-icon sharing">🖥️</span>}
-                                {isPinned && <span className="tile-icon">📌</span>}
+                        <>
+              <div className={`main-presentation ${primaryUserId ? 'has-primary' : ''}`} data-anim="in">
+                            <div className="empty-state-label">{remoteScreenShareUsers?.length > 0 ? 'Shared Screen' : (pinnedPeerId ? 'Pinned' : 'Presentation')}</div>
+                            {primaryPeer ? (
+                              <div className="main-presentation-tile">
+                                {renderTile(primaryPeer)}
                               </div>
-                            </div>
+                            ) : (
+                              <div className="video-placeholder">
+                                <div className="placeholder-icon">🎥</div>
+                                <div className="placeholder-title">Meeting</div>
+                                <div className="placeholder-text">{hasAnyPeers ? 'Waiting for participants…' : 'Waiting for participants…'}</div>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      );
-                    })}
 
+                          <div className={`thumbnail-strip ${primaryUserId ? '' : 'no-primary'}`} data-anim="in">
+                            {remainingPeers.length === 0 ? (
+                              <div className="thumbnail-empty">No other participants.</div>
+                            ) : (
+                              remainingPeers.map(renderTile)
+                            )}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </section>
 
                   {(activeTab !== 'video' || participantsOpen) && (
@@ -1314,62 +1345,98 @@ function App() {
                             <h2>Whiteboard</h2>
                             <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
                           </div>
-                          <div className="whiteboard-toolbar">
-                            <div className="toolbar-group">
-                              <label>Color</label>
+                          <div className="whiteboard-toolbar compact-toolbar">
+                            <div className="compact-toolbar-row">
+                              <button
+                                type="button"
+                                className={whiteboardMode === 'draw' ? 'wb-icon active' : 'wb-icon'}
+                                onClick={() => setWhiteboardMode('draw')}
+                                title="Draw"
+                                aria-label="Draw"
+                              >
+                                <span className="wb-icon-glyph">✏️</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                className={whiteboardMode === 'eraser' ? 'wb-icon active' : 'wb-icon'}
+                                onClick={() => setWhiteboardMode('eraser')}
+                                title="Eraser"
+                                aria-label="Eraser"
+                              >
+                                <span className="wb-icon-glyph">🩹</span>
+                              </button>
+
                               <input
                                 type="color"
+                                className="wb-color"
                                 value={whiteboardColor}
                                 onChange={e => setWhiteboardColor(e.target.value)}
                                 disabled={whiteboardMode === 'eraser'}
+                                title="Color"
+                                aria-label="Color"
                               />
+
+                              <div className="wb-divider" aria-hidden="true">─</div>
+
+                              <div className="wb-slider" title="Brush size">
+                                <span className="wb-slider-value">{brushSize}px</span>
+                                <input
+                                  type="range"
+                                  className="wb-range"
+                                  min="1"
+                                  max="16"
+                                  value={brushSize}
+                                  onChange={e => setBrushSize(Number(e.target.value))}
+                                  disabled={whiteboardMode === 'eraser'}
+                                />
+                              </div>
+
+                              <div className="wb-slider" title="Eraser size">
+                                <span className="wb-slider-value">{eraserSize}px</span>
+                                <input
+                                  type="range"
+                                  className="wb-range"
+                                  min="1"
+                                  max="30"
+                                  value={eraserSize}
+                                  onChange={(e) => setEraserSize(Number(e.target.value))}
+                                  disabled={whiteboardMode === 'draw'}
+                                />
+                              </div>
+
+                              <button
+                                type="button"
+                                className="wb-icon"
+                                onClick={undoWhiteboard}
+                                disabled={historyIndex === 0}
+                                title="Undo"
+                                aria-label="Undo"
+                              >
+                                <span className="wb-icon-glyph">↶</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                className="wb-icon"
+                                onClick={redoWhiteboard}
+                                disabled={historyIndex >= whiteboardActions.length}
+                                title="Redo"
+                                aria-label="Redo"
+                              >
+                                <span className="wb-icon-glyph">↷</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                className="wb-icon danger"
+                                onClick={clearBoard}
+                                title="Clear Whiteboard"
+                                aria-label="Clear Whiteboard"
+                              >
+                                <span className="wb-icon-glyph">🗑</span>
+                              </button>
                             </div>
-                            <div className="toolbar-group">
-                              <label>Brush</label>
-                              <input
-                                type="range"
-                                min="1"
-                                max="16"
-                                value={brushSize}
-                                onChange={e => setBrushSize(Number(e.target.value))}
-                              />
-                              <span>{brushSize}px</span>
-                            </div>
-                            <button
-                              type="button"
-                              className={whiteboardMode === 'draw' ? 'toolbar-button active' : 'toolbar-button'}
-                              onClick={() => setWhiteboardMode('draw')}
-                            >
-                              Draw
-                            </button>
-                            <button
-                              type="button"
-                              className={whiteboardMode === 'eraser' ? 'toolbar-button active' : 'toolbar-button'}
-                              onClick={() => setWhiteboardMode('eraser')}
-                            >
-                              Eraser
-                            </button>
-                            <div className="toolbar-group">
-                              <label>Size</label>
-                              <input
-                                type="range"
-                                min="1"
-                                max="30"
-                                value={eraserSize}
-                                onChange={(e) => setEraserSize(Number(e.target.value))}
-                              />
-                              <span>{eraserSize}px</span>
-                            </div>
-                            
-                            <button type="button" className="toolbar-button" onClick={clearBoard}>
-                              Clear
-                            </button>
-                            <button type="button" className="toolbar-button" onClick={undoWhiteboard} disabled={historyIndex === 0}>
-                              Undo
-                            </button>
-                            <button type="button" className="toolbar-button" onClick={redoWhiteboard} disabled={historyIndex >= whiteboardActions.length}>
-                              Redo
-                            </button>
                           </div>
                           <canvas
                             ref={canvasRef}
