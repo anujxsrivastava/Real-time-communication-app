@@ -1,228 +1,150 @@
-Files Allowed
+2. Camera Preview Bug
 
-You may modify only:
+Current issue:
 
-client/src/App.jsx
-client/src/styles.css
+After joining the meeting:
 
-Do NOT modify:
+Turn camera OFF.
+Turn camera ON again.
 
-client/src/webrtc/*
-Whiteboard synchronization
-Socket events
-Drawing logic
-Canvas drawing behavior
+The application indicates that the camera is ON, but the local user cannot see their own video preview.
+
+Other participants may still receive the video correctly, but the local preview is not restored.
+
+Required Fix
+Ensure the local preview always reconnects to the latest local video stream after re-enabling the camera.
+The PiP/self-view should always stay synchronized with the active local stream.
+3. Dynamic Layout Resizing
+
+Currently opening Chat, Whiteboard, Participants or File Sharing does not resize the meeting area intelligently.
+
+Required Behavior
+
+When any side panel is opened:
+
+Automatically resize the meeting layout according to the panel.
+
+Examples:
+
+Participants
+
+Small side panel
+
+Video Area ████████████████
+Participants ██
 Chat
-File sharing
-Screen sharing
-Participant management
 
-The goal is to improve presentation only.
+Medium width
 
-1. Make Whiteboard the Primary Workspace
+Video Area ████████████
+Chat █████
+File Sharing
 
-When activeTab === "whiteboard":
+Medium width
 
-The whiteboard should visually become the main focus of the meeting.
+Video Area ████████████
+Files █████
+Whiteboard
 
-Current layout roughly feels like:
+Largest workspace
 
-Meeting     Whiteboard
-40%         60%
+Video ███████
+Whiteboard ███████████████
 
-Change it to approximately:
+The whiteboard should receive significantly more space than the other side panels.
 
-Meeting     Whiteboard
-30%         70%
+When the panel is closed, restore the previous meeting layout automatically.
 
-(or similar responsive proportions)
+4. Per-User Layout
 
-The whiteboard should clearly dominate the screen.
-
-2. Maximize Canvas Area
-
-The canvas is currently too small.
-
-Requirements:
-
-Canvas should occupy around 80–85% of the whiteboard panel.
-Toolbar should occupy minimal space.
-Remove unnecessary empty padding.
-Use available screen space efficiently.
-
-The canvas should feel like the primary workspace.
-
-3. Complete Toolbar Redesign
-
-The current toolbar is vertically stacked and wastes space.
-
-Current:
-
-Color
-
-Brush
-
-Draw
-
-Eraser
-
-Size
-
-Clear
-
-Undo
-
-Redo
-
-Redesign into grouped sections.
+The UI state should be completely local.
 
 Example:
 
-Drawing
+If User A opens Chat:
 
-🖊 (in placeholder Draw )    🩹 (in placeholder Eraser) 🎨 (in placeholder Color)  🖌️  (in placeholder Brush Size) ↶ (in placeholder Undo)      ↷ (in placeholder Redo) 🗑 (in placeholder Clear)
+Only User A's layout changes.
 
-Requirements:
+Users B, C and D continue using their own layouts.
 
-Better spacing.
-Better alignment.
-placeholder name come below that particular icon
-Consistent button and eraser sizes.
-Consistent icon sizes.
-Modern appearance.
+Likewise:
 
-Keep all existing functionality unchanged.
+User B opens Whiteboard → only B's screen changes.
+User C opens Participants → only C's screen changes.
+User D opens File Sharing → only D's screen changes.
 
-4. Improve Whiteboard Header
+Opening or closing UI panels should never affect another participant's interface.
 
-Current:
+5. Better Empty States
 
-Whiteboard          ×
+Improve placeholders such as:
 
-Improve to a cleaner header.
+Waiting for participants...
+Connecting...
+Camera Off
 
-Example:
+Use:
 
-📝 Whiteboard                     ✕
+Icons
+Better typography
+Consistent spacing
+Softer colors
 
-Collaborate in real time
+instead of plain text.
 
-Requirements:
+6. Meeting Layout Polish
 
-Better spacing.
-Better typography.
-Larger close button.
-Hover effect.
-Consistent with the meeting UI.
-5. Improve Background Hierarchy
+Improve visual hierarchy.
 
-Currently the toolbar area uses a large grey container.
+Examples:
 
-Replace it with a cleaner hierarchy:
+Better use of available screen space.
+Larger presentation area when appropriate.
+Better thumbnail sizing.
+Smoother resizing transitions.
+7. Panel Animations
 
-White canvas
-Subtle border
-Soft shadow
-Dark toolbar/header matching the meeting theme
-Consistent border radius
+When opening or closing:
 
-The whiteboard should visually feel like part of the application.
+Chat
+Whiteboard
+Participants
+File Sharing
 
-6. Remove Visual Clutter
+Add smooth animations.
 
-Reduce unnecessary:
+Examples:
 
-Empty spacing
-Large grey blocks
-Default browser appearance where possible
-
-The interface should feel clean and intentional.
-
-7. Better Button Design
-
-Improve:
-
-Draw
-Eraser
-Undo
-Redo
-Clear
-
-Requirements:
-
-Equal heights.
-Consistent widths.
-Better hover effects.
-Better active state.
-Modern styling.
-Consistent spacing.
-8. Improve Sliders & Color Picker
-
-Keep functionality unchanged.
-
-Improve visual presentation:
-
-Better alignment.
-Better spacing.
-Consistent sizing.
-
-Do not replace browser functionality if unnecessary.
-
-9. Improve Meeting Side
-
-While Whiteboard is open:
-
-The meeting area should still look polished.
-
-Improve:
-
-Presentation alignment.
-Empty states.
-Thumbnail spacing.
-Video positioning.
-
-The meeting side should not feel abandoned.
-
-10. Smooth Animations
-
-Animate:
-
-Opening Whiteboard.
-Closing Whiteboard.
-Resizing meeting area.
-Toolbar appearance.
-
-Use lightweight CSS transitions (approximately 200–300ms).
+Slide in/out
+Fade
+Width transition
 
 Avoid sudden layout jumps.
 
-11. Responsive Design
+8. Responsive Behaviour
+
+Ensure dynamic resizing works correctly on:
 
 Desktop
-
-Whiteboard dominant.
-Meeting compact.
-
 Tablet
-
-Whiteboard remains dominant.
-Responsive toolbar.
-
 Mobile
 
-Whiteboard occupies most of the screen.
-Toolbar adapts to available width.
-Canvas remains usable.
-12. Preserve Existing Functionality
+Each device should use an optimized layout rather than simply shrinking the desktop version.
 
-Do not change:
+9. General UI Polish
 
-Drawing behavior.
-Undo/Redo logic.
-Whiteboard synchronization.
-Socket events.
-WebRTC.
-Participant state.
-Meeting functionality.
+Review the entire meeting interface for consistency.
 
-Only improve presentation
+Improve:
+
+Spacing
+Padding
+Alignment
+Border radius
+Shadows
+Icons
+Typography
+Hover states
+Focus states
+
+Maintain a consistent modern design similar to Google Meet.

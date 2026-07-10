@@ -309,13 +309,20 @@ body, html, #root {
     display:flex;
     justify-content:center;
     align-items:center;
-     flex-direction:column;
+    flex-direction:column;
+    transition:all .25s ease;
+    min-height:420px;
 }
 .main-presentation-tile{
     width:100%;
-    flex:1;
+
+    height:100%;
 
     display:flex;
+
+    justify-content:center;
+
+    align-items:center;
 }
 .meeting-content {
   display: flex;
@@ -325,7 +332,9 @@ body, html, #root {
   width: 100%;
   max-width: 1320px;
   margin: 0 auto;
-  transition: flex 220ms ease, max-width 220ms ease, gap 220ms ease;
+  transition:
+        gap 300ms cubic-bezier(.2,.8,.2,1),
+        transform 300ms cubic-bezier(.2,.8,.2,1);
 }
 
 /* Desktop/tablet adaptive layouts (Meet-like) */
@@ -360,7 +369,7 @@ body, html, #root {
   border: 1px solid rgba(255,255,255,0.08);
   opacity: 1;
   transform: scale(1);
-  transition: opacity .22s ease, transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+  transition: opacity .28s ease, transform .28s ease, border-color .28s ease, box-shadow .28s ease;
 }
 
 .video-tile.active-speaker {
@@ -517,6 +526,12 @@ body, html, #root {
   cursor: grab;
   user-select: none;
   touch-action: none;
+  /* transition:
+        left 250ms ease,
+        top 250ms ease,
+        width 250ms ease,
+        height 250ms ease,
+        transform 250ms ease; */
 }
 
 .self-view:active { cursor: grabbing; }
@@ -619,7 +634,10 @@ body, html, #root {
   color: #e8eaed;
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.25);
-  transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
+   transition:
+        transform .2s ease,
+        background-color .2s ease,
+        box-shadow .2s ease;
   position: relative;
 }
 
@@ -677,7 +695,10 @@ body, html, #root {
   max-width: 360px;
   height: auto;
   transform: none;
-  transition: flex 0.3s ease, min-width 0.3s ease, max-width 0.3s ease;
+  transition:
+        transform 300ms ease,
+        opacity 250ms ease,
+        max-width 300ms ease;
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -755,6 +776,10 @@ body, html, #root {
   gap: 18px;
   color: #262729;
   border: 1px solid rgba(255, 255, 255, 0.08);
+   transition:
+        opacity 250ms ease,
+        transform 250ms ease,
+        box-shadow 250ms ease;
 }
 
 .drawer-panel h2,
@@ -780,10 +805,19 @@ body, html, #root {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  /* color: #000; */
 }
-
+.drawer-header-1 h2 {
+  margin: 0;
+  color: #efeff5; 
+}
+.drawer-header-chat h2 {
+  margin: 0;
+  color: #efeff5; 
+}
 .drawer-header h2 {
   margin: 0;
+  color: #111112; 
 }
 
 .chat-list,
@@ -882,7 +916,10 @@ body, html, #root {
     height: calc(100vh - 120px);
     max-width: 100%;
     background: transparent;
-    
+    transition:
+        transform 300ms ease,
+        opacity 250ms ease,
+        max-width 300ms ease;
     
   }
 
@@ -1290,7 +1327,12 @@ body, html, #root {
 
     display: flex;
     flex-direction: column;
+    flex: 1;
 
+    transition:
+        transform 300ms ease,
+        max-width 300ms ease,
+        opacity 220ms ease;
     width: 100%;
     height: 100%;
 
@@ -1333,6 +1375,7 @@ body, html, #root {
   padding: 24px;
   text-align: center;
   color: #374151;
+  transition:all .25s ease;
 }
 .video-placeholder{
     flex:1;
@@ -1346,6 +1389,9 @@ body, html, #root {
     align-items:center;
 
     border-radius:20px;
+    transition:
+        opacity 250ms ease,
+        transform 250ms ease;
 }
 
 .thumbnail-strip{
@@ -1353,7 +1399,9 @@ body, html, #root {
 
     display:flex;
     gap:12px;
-
+    transition:
+    opacity 250ms ease,
+    transform 250ms ease;
     margin-top:16px;
 }
 .placeholder-icon {
@@ -1644,7 +1692,9 @@ body, html, #root {
   border-radius: 999px;
   font-weight: 800;
 }
-
+.empty-file-list {
+  color : #6b7280;
+}
 .file-action-link:hover {
   background: #eef2ff;
 }
@@ -1688,6 +1738,8 @@ body, html, #root {
 .meeting-content.meeting-whiteboard-primary .meeting-drawer {
     flex: 0 0 100%;
     max-width: 70%;
+    transform: translateX(0);
+    opacity:1;
   }
   .meeting-content.meeting-whiteboard-primary .video-stage {
     flex: 0 0 50%;
@@ -1910,7 +1962,7 @@ body, html, #root {
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.06);
-  color: rgba(255,255,255,0.92);
+  color: rgba(6, 6, 6, 0.92);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1982,7 +2034,7 @@ body, html, #root {
 .wb-slider-value {
   font-size: 0.78rem;
   font-weight: 900;
-  color: rgba(255,255,255,0.78);
+  color: rgba(8, 8, 8, 0.78);
   width: 56px;
   text-align: right;
   user-select: none;

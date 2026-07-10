@@ -1300,7 +1300,7 @@ const SERVER_URL =
                     <aside className={`meeting-drawer ${activeTab !== 'video' || participantsOpen ? 'drawer-open' : ''}`}>
                       {activeTab === 'chat' && (
                         <section className="drawer-panel chat-panel">
-                          <div className="drawer-header">
+                          <div className="drawer-header-chat">
                             <h2>Chat</h2>
                             <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
                           </div>
@@ -1452,7 +1452,7 @@ const SERVER_URL =
 
                       {activeTab === 'files' && (
                         <section className="drawer-panel file-panel compact">
-                          <div className="drawer-header">
+                          <div className="drawer-header-1">
                             <h2>Shared Files</h2>
                             <button type="button" className="close-panel" onClick={() => setActiveTab('video')}>×</button>
                           </div>
