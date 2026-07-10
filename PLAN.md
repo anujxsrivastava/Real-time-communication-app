@@ -14,46 +14,6 @@ Other participants may still receive the video correctly, but the local preview 
 Required Fix
 Ensure the local preview always reconnects to the latest local video stream after re-enabling the camera.
 The PiP/self-view should always stay synchronized with the active local stream.
-3. Dynamic Layout Resizing
-
-Currently opening Chat, Whiteboard, Participants or File Sharing does not resize the meeting area intelligently.
-
-Required Behavior
-
-When any side panel is opened:
-
-Automatically resize the meeting layout according to the panel.
-
-Examples:
-
-Participants
-
-Small side panel
-
-Video Area ████████████████
-Participants ██
-Chat
-
-Medium width
-
-Video Area ████████████
-Chat █████
-File Sharing
-
-Medium width
-
-Video Area ████████████
-Files █████
-Whiteboard
-
-Largest workspace
-
-Video ███████
-Whiteboard ███████████████
-
-The whiteboard should receive significantly more space than the other side panels.
-
-When the panel is closed, restore the previous meeting layout automatically.
 
 4. Per-User Layout
 

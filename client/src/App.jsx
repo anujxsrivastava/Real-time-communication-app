@@ -385,9 +385,24 @@ const SERVER_URL =
     localStreamRef.current.getVideoTracks().forEach(track => {
       track.enabled = !nextCameraOff;
     });
-    updateParticipant(socketRef.current?.id, { cameraOff: nextCameraOff });
-    broadcastParticipantState({ cameraOff: nextCameraOff });
-  }
+    console.log("Camera OFF?", nextCameraOff);
+  console.log("Local Stream:", localStreamRef.current);
+
+  const tracks = localStreamRef.current.getVideoTracks();
+  console.log("Tracks:", tracks);
+  console.log("Track enabled:", tracks[0]?.enabled);
+  console.log("Track readyState:", tracks[0]?.readyState);
+  // ==============================
+
+  updateParticipant(socketRef.current?.id, {
+    cameraOff: nextCameraOff
+  });
+
+  broadcastParticipantState({
+    cameraOff: nextCameraOff
+  });
+}
+   
 
   function toggleWhiteboard() {
     const nextOpen = activeTab !== 'whiteboard' ? 'whiteboard' : 'video';
@@ -1157,14 +1172,29 @@ const SERVER_URL =
                           selfDragRef.current.dragging = false;
                         }}
                       >
-                        {localStreamRef.current && !cameraOff ? (
-                          <video ref={meetingVideoRef} autoPlay muted playsInline className="self-video" />
-                        ) : (
-                          <div className="tile-center">
-                            <div className="avatar">{(me?.name || 'You').slice(0, 1).toUpperCase()}</div>
-                            <div style={{ fontWeight: 800 }}>Camera Off</div>
-                          </div>
-                        )}
+                        <div className="self-video-wrapper">
+
+  <video
+    ref={meetingVideoRef}
+    autoPlay
+    muted
+    playsInline
+    className={`self-video ${cameraOff ? "hidden" : ""}`}
+  />
+
+  {cameraOff && (
+    <div className="tile-center">
+      <div className="avatar">
+        {(me?.name || "You").slice(0, 1).toUpperCase()}
+      </div>
+
+      <div style={{ fontWeight: 800 }}>
+        Camera Off
+      </div>
+    </div>
+  )}
+
+</div>
                         <div className="tile-overlay">
                           <div className="tile-name">
                             <div className="name-pill">{me?.name || 'You'}</div>
