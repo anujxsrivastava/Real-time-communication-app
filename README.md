@@ -2,6 +2,12 @@
 
 A full-stack prototype for a real-time communication app with video calling, screen sharing, a shared whiteboard, file sharing, and JWT-based authentication.
 
+## Try a two-person call
+
+[Open the meeting app](https://real-time-communication-app-phi.vercel.app/) or follow the [local setup](#setup). Use two browser profiles and separate accounts. Join the same room, mute one participant, share a screen and then reconnect one participant. Check the remote view after each step.
+
+**Connection flow** · Socket.IO coordinates room membership and signalling. WebRTC carries media between peers.
+
 ## Theme
 
 This project uses a modern dark UI theme with React + CSS styling.
@@ -92,5 +98,4 @@ High-level flow:
 - Socket.io coordinates room membership, signaling, and collaboration events (whiteboard/chat/files/screen-share).
 - JWT secures both REST endpoints and Socket.io connections.
 
-https://real-time-communication-app-phi.vercel.app/
-https://real-time-communication-app-1.onrender.com/
+[Hosted backend](https://real-time-communication-app-1.onrender.com/)
