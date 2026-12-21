@@ -1,5 +1,7 @@
 # Real-Time Communication App
 
+[![CI](https://github.com/anujxsrivastava/Real-time-communication-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anujxsrivastava/Real-time-communication-app/actions/workflows/ci.yml)
+
 A full-stack prototype for a real-time communication app with video calling, screen sharing, a shared whiteboard, file sharing, and JWT-based authentication.
 
 ## Try a two-person call
