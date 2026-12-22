@@ -194,6 +194,11 @@ io.on('connection', socket => {
   });
 });
 
-server.listen(process.env.PORT || 4000, () => {
-  console.log(`Server listening on port ${process.env.PORT || 4000}`);
-});
+if (require.main === module) {
+  server.listen(process.env.PORT || 4000, () => {
+    console.log(`Server listening on port ${process.env.PORT || 4000}`);
+  });
+}
+
+// Importing the server allows the integration suite to bind an ephemeral port.
+module.exports = { app, server, io };

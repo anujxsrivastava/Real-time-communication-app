@@ -1,7 +1,7 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const db = new Database(path.join(__dirname, 'db.sqlite'));
+const db = new Database(process.env.RTC_DB_PATH || path.join(__dirname, 'db.sqlite'));
 
 const schema = `
 CREATE TABLE IF NOT EXISTS users (
@@ -25,5 +25,6 @@ module.exports = {
     return user;
   },
   findUserByEmail: (email) => findUserByEmail.get(email),
-  findUserById: (id) => findUserById.get(id)
+  findUserById: (id) => findUserById.get(id),
+  close: () => db.close()
 };

@@ -22,3 +22,4 @@ jobs:
       - run: npm ci --prefix server
       - run: node --check server/index.js
       - run: node --experimental-test-coverage --test-coverage-include='client/src/webrtc/*.js' --test client/tests/webrtc.test.mjs
+      - run: node --experimental-test-coverage --test-coverage-include='server/index.js' --test-coverage-include='server/db.js' --test server/tests/integration.test.cjs
